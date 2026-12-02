@@ -50,7 +50,7 @@ document.addEventListener("DOMContentLoaded", () => {
     let result;
     try {
       result = await response.json();
-    } catch (error) {
+    } catch {
       throw new Error("Respons server inventaris offcut tidak valid.");
     }
     if (!response.ok || !result.success) {
@@ -200,7 +200,7 @@ document.addEventListener("DOMContentLoaded", () => {
     renderOffcuts();
   }
 
-  function printOffcutReport() {
+  async function printOffcutReport() {
     if (!offcutsLoaded) {
       notify("Data inventaris offcut belum tersedia untuk dicetak.");
       return;
@@ -217,19 +217,37 @@ document.addEventListener("DOMContentLoaded", () => {
           (offcut.status === status ? Number(offcut.quantity) || 0 : 0),
         0,
       );
+    const grainLabels = {
+      lengthwise: "Sejajar panjang",
+      widthwise: "Sejajar lebar",
+      any: "Bebas",
+    };
     const report = document.getElementById("offcutPrintReport");
     report.replaceChildren();
 
+    const header = document.createElement("div");
+    header.className = "print-report-header";
     const title = document.createElement("h1");
     title.textContent = "Laporan Inventaris Offcut";
-    report.appendChild(title);
+    const logo = document.createElement("img");
+    logo.src = "../../assets/favicon.ico";
+    logo.alt = "CV. Sumber Artha";
+    header.append(title, logo);
+    report.appendChild(header);
     const date = document.createElement("p");
     date.className = "report-date";
     date.textContent = `Dicetak ${new Date().toLocaleDateString("id-ID")}`;
     report.appendChild(date);
 
-    const summary = document.createElement("div");
+    const summary = document.createElement("table");
     summary.className = "report-summary";
+    const summaryHead = summary.createTHead().insertRow();
+    ["Ringkasan", "Jumlah"].forEach((label) => {
+      const cell = document.createElement("th");
+      cell.textContent = label;
+      summaryHead.appendChild(cell);
+    });
+    const summaryBody = summary.createTBody();
     [
       ["Total Offcut Tersimpan", `${totalPieces.toLocaleString("id-ID")} pcs`],
       [
@@ -241,12 +259,9 @@ document.addEventListener("DOMContentLoaded", () => {
         `${piecesByStatus("reserved").toLocaleString("id-ID")} pcs`,
       ],
     ].forEach(([label, value]) => {
-      const item = document.createElement("p");
-      item.append(label);
-      const amount = document.createElement("strong");
-      amount.textContent = value;
-      item.appendChild(amount);
-      summary.appendChild(item);
+      const row = summaryBody.insertRow();
+      addReportCell(row, label);
+      addReportCell(row, value);
     });
     report.appendChild(summary);
 
@@ -261,6 +276,8 @@ document.addEventListener("DOMContentLoaded", () => {
       "Panjang (mm)",
       "Lokasi Rak",
       "Jumlah",
+      "Pemilik Material",
+      "Orientasi Serat",
       "Status",
     ];
     const thead = table.createTHead();
@@ -289,11 +306,21 @@ document.addEventListener("DOMContentLoaded", () => {
           Number(offcut.length_mm).toLocaleString("id-ID"),
           offcut.location_tag || "-",
           `${Number(offcut.quantity || 0).toLocaleString("id-ID")} pcs`,
+          offcut.company_name || "Internal",
+          grainLabels[offcut.grain_orientation] ||
+            offcut.grain_orientation ||
+            "-",
           statuses[offcut.status]?.label || offcut.status,
         ].forEach((value) => addReportCell(row, String(value ?? "-")));
       });
     }
     report.appendChild(table);
+    try {
+      await report.querySelector(".print-report-header img").decode();
+    } catch {
+      notify("Logo perusahaan tidak dapat dimuat untuk dicetak.");
+      return;
+    }
     window.print();
   }
 

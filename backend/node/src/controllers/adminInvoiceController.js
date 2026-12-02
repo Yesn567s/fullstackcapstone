@@ -13,7 +13,10 @@ async function listInvoices(req, res) {
                   AND i.due_date < CURDATE() THEN 'overdue'
                 ELSE i.status
               END AS status,
-              o.order_number, o.po_number, o.top_days, c.company_name
+              o.order_number, o.po_number, o.top_days, c.company_name,
+              (SELECT COUNT(*) FROM invoice_payments ip
+               WHERE ip.invoice_id = i.id
+                 AND ip.verification_status = 'verified') AS payment_count
        FROM invoices i
        JOIN orders o ON o.id = i.order_id
        JOIN customers c ON c.id = o.customer_id

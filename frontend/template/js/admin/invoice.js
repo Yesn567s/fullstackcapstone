@@ -53,7 +53,7 @@ document.addEventListener("DOMContentLoaded", () => {
     let result;
     try {
       result = await response.json();
-    } catch (error) {
+    } catch {
       throw new Error("Respons server invoice tidak valid.");
     }
 
@@ -255,7 +255,7 @@ document.addEventListener("DOMContentLoaded", () => {
     renderInvoices();
   }
 
-  function printInvoiceReport() {
+  async function printInvoiceReport() {
     if (!invoicesLoaded) {
       notify("Data invoice belum tersedia untuk dicetak.");
       return;
@@ -269,32 +269,56 @@ document.addEventListener("DOMContentLoaded", () => {
       (sum, invoice) => sum + (Number(invoice.remaining_amount) || 0),
       0,
     );
+    const paidInvoicePaymentCount = invoices.reduce(
+      (sum, invoice) =>
+        sum +
+        (invoice.status === "paid" ? Number(invoice.payment_count) || 0 : 0),
+      0,
+    );
     const report = document.getElementById("invoicePrintReport");
     report.replaceChildren();
 
+    const header = document.createElement("div");
+    header.className = "print-report-header";
     const title = document.createElement("h1");
     title.textContent = "Laporan Invoice";
-    report.appendChild(title);
+    const logo = document.createElement("img");
+    logo.src = "../../assets/favicon.ico";
+    logo.alt = "CV. Sumber Artha";
+    header.append(title, logo);
+    report.appendChild(header);
     const date = document.createElement("p");
     date.className = "report-date";
     date.textContent = `Dicetak ${new Date().toLocaleDateString("id-ID")}`;
     report.appendChild(date);
 
-    const summary = document.createElement("div");
+    const summary = document.createElement("table");
     summary.className = "report-summary";
+    const summaryHead = summary.createTHead().insertRow();
+    ["Ringkasan", "Nilai"].forEach((label) => {
+      const cell = document.createElement("th");
+      cell.textContent = label;
+      summaryHead.appendChild(cell);
+    });
+    const summaryBody = summary.createTBody();
     [
       ["Total Invoice", String(invoices.length)],
       ["Total Tagihan", formatRupiah(totalAmount)],
       ["Sisa Tagihan", formatRupiah(remainingAmount)],
+      [
+        "Pembayaran pada invoice lunas (akumulasi)",
+        `${paidInvoicePaymentCount} transaksi`,
+      ],
     ].forEach(([label, value]) => {
-      const item = document.createElement("p");
-      item.append(label);
-      const amount = document.createElement("strong");
-      amount.textContent = value;
-      item.appendChild(amount);
-      summary.appendChild(item);
+      const row = summaryBody.insertRow();
+      addCell(row, label);
+      addCell(row, value);
     });
     report.appendChild(summary);
+    const paymentNote = document.createElement("p");
+    paymentNote.textContent =
+      "Kolom jumlah pembayaran menunjukkan transaksi terverifikasi per invoice; invoice lunas telah menerima pembayaran hingga seluruh tagihan terbayar.";
+    report.appendChild(paymentNote);
 
     const heading = document.createElement("h2");
     heading.textContent = "Daftar Invoice";
@@ -302,13 +326,16 @@ document.addEventListener("DOMContentLoaded", () => {
     const table = document.createElement("table");
     const headers = [
       "No. Invoice",
+      "No. Order",
       "No. PO",
       "Customer",
       "Tanggal Invoice",
       "Jatuh Tempo",
+      "TOP (Hari)",
       "Total Tagihan",
       "Sudah Dibayar",
       "Sisa Tagihan",
+      "Jumlah Pembayaran",
       "Status",
     ];
     const thead = table.createTHead();
@@ -327,20 +354,36 @@ document.addEventListener("DOMContentLoaded", () => {
     } else {
       invoices.forEach((invoice) => {
         const row = tbody.insertRow();
+        const paymentCount = Number(invoice.payment_count) || 0;
+        const paymentDetails =
+          invoice.status === "paid"
+            ? paymentCount
+              ? `${paymentCount} kali (lunas)`
+              : "Riwayat tidak tercatat"
+            : `${paymentCount} kali (belum lunas)`;
         [
           invoice.invoice_number,
+          invoice.order_number,
           invoice.po_number,
           invoice.company_name,
           formatDate(invoice.invoice_date),
           formatDate(invoice.due_date),
+          `TOP ${Number(invoice.top_days) || 90}`,
           formatRupiah(invoice.total_amount),
           formatRupiah(invoice.paid_amount),
           formatRupiah(invoice.remaining_amount),
+          paymentDetails,
           statusLabel(invoice.status),
         ].forEach((value) => addCell(row, String(value ?? "-")));
       });
     }
     report.appendChild(table);
+    try {
+      await report.querySelector(".print-report-header img").decode();
+    } catch {
+      notify("Logo perusahaan tidak dapat dimuat untuk dicetak.");
+      return;
+    }
     window.print();
   }
 

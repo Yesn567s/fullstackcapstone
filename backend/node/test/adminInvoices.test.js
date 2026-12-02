@@ -53,7 +53,16 @@ describe("Admin invoice API", () => {
 
   test("lists invoice records and database summaries", async () => {
     mockDbExecute
-      .mockResolvedValueOnce([[{ id: 8, invoice_number: "INV-TEST-008" }], []])
+      .mockResolvedValueOnce([
+        [
+          {
+            id: 8,
+            invoice_number: "INV-TEST-008",
+            payment_count: 3,
+          },
+        ],
+        [],
+      ])
       .mockResolvedValueOnce([
         [
           {
@@ -73,6 +82,10 @@ describe("Admin invoice API", () => {
 
     expect(response.status).toBe(200);
     expect(response.body.data[0].invoice_number).toBe("INV-TEST-008");
+    expect(response.body.data[0].payment_count).toBe(3);
+    expect(mockDbExecute.mock.calls[0][0]).toContain(
+      "ip.verification_status = 'verified'",
+    );
     expect(response.body.summary.active_receivables).toBe("120000");
   });
 

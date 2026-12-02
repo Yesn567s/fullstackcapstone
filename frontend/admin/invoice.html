@@ -39,32 +39,42 @@
           margin-bottom: 4px;
         }
 
+        #invoicePrintReport .print-report-header {
+          align-items: flex-start;
+          display: flex;
+          justify-content: space-between;
+          min-height: 64px;
+          border-bottom: 1px solid #d1d5db;
+          margin-bottom: 16px;
+        }
+
+        #invoicePrintReport .print-report-header img {
+          height: 64px;
+          object-fit: contain;
+          width: 64px;
+        }
+
         #invoicePrintReport .report-date {
           color: #4b5563;
           margin-top: 0;
         }
 
-        #invoicePrintReport .report-summary {
-          display: flex;
-          gap: 24px;
-          margin: 24px 0;
+        #invoicePrintReport table.report-summary {
+          margin: 16px 0;
+          width: auto;
         }
 
-        #invoicePrintReport .report-summary p {
-          border: 1px solid #d1d5db;
-          flex: 1;
-          margin: 0;
-          padding: 12px;
+        #invoicePrintReport thead {
+          display: table-header-group;
         }
 
-        #invoicePrintReport .report-summary strong {
-          display: block;
-          font-size: 1.25rem;
-          margin-top: 6px;
+        #invoicePrintReport tr {
+          break-inside: avoid;
         }
 
         #invoicePrintReport table {
           border-collapse: collapse;
+          font-size: 0.85rem;
           width: 100%;
         }
 

@@ -317,6 +317,15 @@ document.addEventListener("DOMContentLoaded", () => {
       yield: formatPercent(yieldRate),
       offcut: formatPercent(offcutRate),
       wastePct: formatPercent(wasteRate),
+      invoices: Array.isArray(data.invoices)
+        ? data.invoices.slice(0, 8).map((invoice) => ({
+            invoice_number: invoice.invoice_number,
+            company_name: invoice.company_name,
+            due_date: invoice.due_date,
+            remaining_amount: Number(invoice.remaining_amount) || 0,
+            status: invoice.status,
+          }))
+        : [],
     };
     periodData[selectedPeriodKey] = formattedData;
 
@@ -447,65 +456,588 @@ document.addEventListener("DOMContentLoaded", () => {
     return lines;
   }
 
-  function createDashboardReportPdf(periodKey, data) {
-    const reportRows = [];
-    const addRow = (text, font = "F1", size = 10, spacing = 19) => {
-      wrapPdfText(text).forEach((line) => {
-        reportRows.push({ text: line, font, size, spacing });
-      });
+  async function getDashboardLogo() {
+    return new Promise((resolve) => {
+      const image = new Image();
+      image.onload = () => {
+        const canvas = document.createElement("canvas");
+        canvas.width = 128;
+        canvas.height = 128;
+        const context = canvas.getContext("2d");
+        context.fillStyle = "#ffffff";
+        context.fillRect(0, 0, canvas.width, canvas.height);
+        context.drawImage(image, 0, 0, canvas.width, canvas.height);
+        const base64 = canvas.toDataURL("image/jpeg", 0.92).split(",")[1];
+        const binary = atob(base64);
+        const bytes = new Uint8Array(binary.length);
+        for (let index = 0; index < binary.length; index += 1) {
+          bytes[index] = binary.charCodeAt(index);
+        }
+        resolve(bytes);
+      };
+      image.onerror = () => resolve(null);
+      image.src = "../../assets/favicon.ico";
+    });
+  }
+
+  function encodeAscii85(bytes) {
+    let output = "";
+    for (let index = 0; index < bytes.length; index += 4) {
+      const remaining = Math.min(4, bytes.length - index);
+      let value = 0;
+      for (let part = 0; part < remaining; part += 1) {
+        value = value * 256 + bytes[index + part];
+      }
+      for (let part = remaining; part < 4; part += 1) {
+        value *= 256;
+      }
+      if (remaining === 4 && value === 0) {
+        output += "z";
+      } else {
+        const encoded = new Array(5);
+        for (let digit = 4; digit >= 0; digit -= 1) {
+          encoded[digit] = String.fromCharCode((value % 85) + 33);
+          value = Math.floor(value / 85);
+        }
+        output += encoded.join("").slice(0, remaining + 1);
+      }
+    }
+    return `${output}~>`;
+  }
+
+  async function createDashboardReportPdf(periodKey, data) {
+    const logoBytes = await getDashboardLogo();
+    let streamLines = [];
+    const colors = {
+      navy: "0.09 0.21 0.36",
+      blue: "0.13 0.39 0.64",
+      teal: "0.12 0.49 0.58",
+      green: "0.12 0.52 0.39",
+      amber: "0.83 0.45 0.16",
+      ink: "0.12 0.18 0.25",
+      muted: "0.38 0.44 0.52",
+      line: "0.83 0.86 0.90",
+      pale: "0.96 0.97 0.98",
+      white: "1 1 1",
     };
-
-    addRow("CV. SUMBER ARTHA", "F2", 20, 32);
-    addRow("LAPORAN ANALITIK DASHBOARD", "F2", 14, 25);
-    addRow(`Periode: ${periodKey}`, "F1", 11, 20);
-    addRow(
-      `Tanggal cetak: ${new Date().toLocaleDateString("id-ID")}`,
-      "F1",
-      10,
-      24,
-    );
-    addRow("RINGKASAN KINERJA", "F2", 12, 23);
-    [
-      ["Total PO berjalan", data.po],
-      ["Ringkasan PO", data.poSub],
-      ["Efisiensi bahan", `${data.efisiensi} (${data.efisiensiSub})`],
-      ["Pemborosan material", `${data.waste} (${data.wasteSub})`],
-      ["Piutang TOP 90 hari", data.piutang],
-      ["Status invoice", data.piutangSub],
-    ].forEach(([label, value]) => addRow(`${label}: ${value}`));
-
-    addRow("EFISIENSI DAN PENGGUNAAN OFFCUT", "F2", 12, 23);
-    [
-      ["Yield material", data.yield],
-      ["Job pakai offcut", data.offcut],
-      ["Waste", data.wastePct],
-    ].forEach(([label, value]) => addRow(`${label}: ${value}`));
-    addRow(
-      "Laporan ini merangkum indikator dashboard untuk periode terpilih.",
-      "F1",
-      9,
-      16,
-    );
-
-    const streamLines = [];
-    let y = 790;
-    reportRows.forEach((row) => {
-      const safeText = row.text.replace(/[\\()]/g, "\\$&");
+    const escapePdfText = (value) =>
+      normalizePdfText(value).replace(/[\\()]/g, "\\$&");
+    const drawText = (
+      x,
+      y,
+      value,
+      size = 10,
+      font = "F1",
+      color = colors.ink,
+    ) => {
       streamLines.push(
-        `BT /${row.font} ${row.size} Tf 48 ${y} Td (${safeText}) Tj ET`,
+        `BT /${font} ${size} Tf ${color} rg ${x} ${y} Td (${escapePdfText(value)}) Tj ET`,
       );
-      y -= row.spacing;
+    };
+    const fillRect = (x, y, width, height, color) => {
+      streamLines.push(`${color} rg ${x} ${y} ${width} ${height} re f`);
+    };
+    const strokeRect = (x, y, width, height, color, lineWidth = 0.8) => {
+      streamLines.push(
+        `${color} RG ${lineWidth} w ${x} ${y} ${width} ${height} re S`,
+      );
+    };
+    const drawLine = (x1, y1, x2, y2, color, lineWidth = 0.8) => {
+      streamLines.push(
+        `${color} RG ${lineWidth} w ${x1} ${y1} m ${x2} ${y2} l S`,
+      );
+    };
+    const formatCellLines = (value, width, fontSize) =>
+      wrapPdfText(value, Math.max(12, Math.floor(width / (fontSize * 0.52))));
+
+    drawText(48, 552, "CV. SUMBER ARTHA", 10, "F2", colors.amber);
+    drawText(48, 526, "LAPORAN ANALITIK DASHBOARD", 20, "F2", colors.navy);
+    drawText(48, 505, `Periode: ${periodKey}`, 10, "F1", colors.muted);
+    drawText(
+      48,
+      490,
+      `Dicetak: ${new Date().toLocaleDateString("id-ID")}`,
+      9,
+      "F1",
+      colors.muted,
+    );
+    drawLine(48, 478, 794, 478, colors.line, 1.2);
+
+    if (logoBytes) {
+      streamLines.push("q");
+      streamLines.push("52 0 0 52 742 515 cm");
+      streamLines.push("/Im1 Do");
+      streamLines.push("Q");
+    }
+
+    const kpis = [
+      {
+        label: "TOTAL PESANAN",
+        value: data.po,
+        note: data.poSub,
+        color: colors.blue,
+      },
+      {
+        label: "YIELD MATERIAL",
+        value: data.yield,
+        note: data.efisiensiSub,
+        color: colors.green,
+      },
+      {
+        label: "WASTE MATERIAL",
+        value: data.wastePct,
+        note: data.wasteSub,
+        color: colors.amber,
+      },
+      {
+        label: "PIUTANG AKTIF",
+        value: data.piutang,
+        note: data.piutangSub,
+        color: colors.teal,
+      },
+    ];
+    const cardX = 48;
+    const cardGap = 12;
+    const cardWidth = 179;
+    const cardY = 399;
+    const cardHeight = 64;
+    kpis.forEach((kpi, index) => {
+      const x = cardX + index * (cardWidth + cardGap);
+      fillRect(x, cardY, cardWidth, cardHeight, colors.white);
+      strokeRect(x, cardY, cardWidth, cardHeight, colors.line);
+      fillRect(x, cardY + cardHeight - 4, cardWidth, 4, kpi.color);
+      drawText(x + 10, cardY + 45, kpi.label, 8, "F2", colors.muted);
+      drawText(
+        x + 10,
+        cardY + 26,
+        kpi.value,
+        String(kpi.value || "").length > 18 ? 10 : 14,
+        "F2",
+        colors.navy,
+      );
+      drawText(x + 10, cardY + 9, kpi.note, 7.5, "F1", colors.muted);
     });
 
-    const contentStream = streamLines.join("\n");
+    drawText(48, 375, "EFISIENSI DAN PENGGUNAAN MATERIAL", 11, "F2", colors.navy);
+    drawText(432, 375, "RINGKASAN KINERJA", 11, "F2", colors.navy);
+    strokeRect(48, 145, 366, 212, colors.line);
+    strokeRect(432, 145, 366, 212, colors.line);
+
+    const chartX = 164;
+    const chartWidth = 186;
+    const chartBottom = 190;
+    const chartTop = 337;
+    [0, 0.5, 1].forEach((fraction) => {
+      const x = chartX + chartWidth * fraction;
+      drawLine(x, chartBottom + 13, x, chartTop, colors.line, 0.6);
+      drawText(
+        x - (fraction === 0 ? 0 : 9),
+        chartBottom,
+        `${Math.round(fraction * 100)}%`,
+        7,
+        "F1",
+        colors.muted,
+      );
+    });
+
+    const readPercent = (value) => {
+      const match = String(value ?? "").replace(",", ".").match(/-?\d+(\.\d+)?/);
+      if (!match) return 0;
+      return Math.max(0, Math.min(100, Number(match[0])));
+    };
+    const bars = [
+      ["Yield material", data.yield, colors.green],
+      ["Penggunaan offcut", data.offcut, colors.blue],
+      ["Waste", data.wastePct, colors.amber],
+    ];
+    bars.forEach(([label, value, color], index) => {
+      const y = 319 - index * 43;
+      const percent = readPercent(value);
+      drawText(58, y + 1, label, 8.5, "F1", colors.ink);
+      fillRect(chartX, y - 4, chartWidth, 12, colors.pale);
+      fillRect(chartX, y - 4, (chartWidth * percent) / 100, 12, color);
+      drawText(chartX + chartWidth + 7, y - 1, value, 8.5, "F2", colors.navy);
+    });
+
+    const tableX = 442;
+    const tableTop = 350;
+    const columnWidths = [112, 90, 144];
+    const tableWidth = columnWidths.reduce((sum, width) => sum + width, 0);
+    const headerHeight = 26;
+    const rowHeight = 34;
+    const headers = ["INDIKATOR", "NILAI", "KETERANGAN"];
+    fillRect(tableX, tableTop - headerHeight, tableWidth, headerHeight, colors.navy);
+    let columnX = tableX;
+    headers.forEach((header, index) => {
+      drawText(
+        columnX + 7,
+        tableTop - 17,
+        header,
+        7.5,
+        "F2",
+        colors.white,
+      );
+      columnX += columnWidths[index];
+    });
+    const tableRows = [
+      ["Total PO", data.po, data.poSub],
+      ["Yield material", data.yield, data.efisiensiSub],
+      ["Waste material", data.wastePct, data.wasteSub],
+      ["Piutang aktif", data.piutang, data.piutangSub],
+      ["Offcut digunakan", data.offcut, "Proporsi pekerjaan yang memakai offcut"],
+    ];
+    let rowTop = tableTop - headerHeight;
+    tableRows.forEach((row, rowIndex) => {
+      const rowBottom = rowTop - rowHeight;
+      fillRect(
+        tableX,
+        rowBottom,
+        tableWidth,
+        rowHeight,
+        rowIndex % 2 === 0 ? colors.white : colors.pale,
+      );
+      let x = tableX;
+      row.forEach((value, cellIndex) => {
+        const fontSize = cellIndex === 2 ? 7.5 : 8;
+        const lines = formatCellLines(value, columnWidths[cellIndex] - 14, fontSize);
+        lines.slice(0, 2).forEach((line, lineIndex) => {
+          drawText(
+            x + 7,
+            rowTop - 14 - lineIndex * 10,
+            line,
+            fontSize,
+            cellIndex === 1 ? "F2" : "F1",
+            cellIndex === 1 ? colors.navy : colors.ink,
+          );
+        });
+        x += columnWidths[cellIndex];
+      });
+      drawLine(tableX, rowBottom, tableX + tableWidth, rowBottom, colors.line, 0.6);
+      rowTop = rowBottom;
+    });
+    let gridX = tableX;
+    drawLine(tableX, tableTop, tableX + tableWidth, tableTop, colors.line, 0.8);
+    columnWidths.slice(0, -1).forEach((width) => {
+      gridX += width;
+      drawLine(gridX, tableTop, gridX, rowTop, colors.line, 0.6);
+    });
+    drawLine(tableX, tableTop - headerHeight, tableX + tableWidth, tableTop - headerHeight, colors.line, 0.6);
+    drawLine(tableX, rowTop, tableX, tableTop, colors.line, 0.6);
+    drawLine(tableX + tableWidth, rowTop, tableX + tableWidth, tableTop, colors.line, 0.6);
+
+    drawText(
+      48,
+      111,
+      "Grafik menggunakan skala 0-100%. Ringkasan mencakup pesanan, efisiensi material, dan piutang aktif.",
+      8,
+      "F1",
+      colors.muted,
+    );
+    drawLine(48, 88, 794, 88, colors.line, 0.8);
+    drawText(
+      48,
+      69,
+      "CV. SUMBER ARTHA  |  Laporan internal untuk periode terpilih",
+      7.5,
+      "F1",
+      colors.muted,
+    );
+    drawText(744, 69, "DASHBOARD", 7.5, "F2", colors.muted);
+
+    const pageOneContent = streamLines.join("\n");
+    streamLines = [];
+
+    const invoices = Array.isArray(data.invoices) ? data.invoices : [];
+    const overdueCount = invoices.filter(
+      (invoice) => invoice.status === "overdue",
+    ).length;
+    const listedReceivables = invoices.reduce(
+      (sum, invoice) => sum + (Number(invoice.remaining_amount) || 0),
+      0,
+    );
+
+    drawText(48, 552, "CV. SUMBER ARTHA", 10, "F2", colors.amber);
+    drawText(
+      48,
+      526,
+      "MONITORING JATUH TEMPO TAGIHAN",
+      18,
+      "F2",
+      colors.navy,
+    );
+    drawText(48, 506, "Term of Payment 90 Hari", 10, "F1", colors.muted);
+    drawText(
+      48,
+      490,
+      `Periode dashboard: ${periodKey}`,
+      9,
+      "F1",
+      colors.muted,
+    );
+    drawLine(48, 478, 794, 478, colors.line, 1.2);
+    if (logoBytes) {
+      streamLines.push("q");
+      streamLines.push("52 0 0 52 742 515 cm");
+      streamLines.push("/Im1 Do");
+      streamLines.push("Q");
+    }
+
+    const invoiceCards = [
+      {
+        label: "TAGIHAN DITAMPILKAN",
+        value: String(invoices.length),
+        color: colors.blue,
+      },
+      {
+        label: "SUDAH JATUH TEMPO",
+        value: String(overdueCount),
+        color: colors.amber,
+      },
+      {
+        label: "SISA TAGIHAN DI DAFTAR",
+        value: formatRupiah(listedReceivables),
+        color: colors.teal,
+      },
+    ];
+    const invoiceCardWidth = 238;
+    const invoiceCardGap = 16;
+    const invoiceCardY = 391;
+    const invoiceCardHeight = 62;
+    invoiceCards.forEach((card, index) => {
+      const x = 48 + index * (invoiceCardWidth + invoiceCardGap);
+      fillRect(x, invoiceCardY, invoiceCardWidth, invoiceCardHeight, colors.white);
+      strokeRect(x, invoiceCardY, invoiceCardWidth, invoiceCardHeight, colors.line);
+      fillRect(x, invoiceCardY + invoiceCardHeight - 4, invoiceCardWidth, 4, card.color);
+      drawText(x + 11, invoiceCardY + 43, card.label, 8, "F2", colors.muted);
+      drawText(
+        x + 11,
+        invoiceCardY + 19,
+        card.value,
+        card.value.length > 18 ? 10 : 14,
+        "F2",
+        colors.navy,
+      );
+    });
+
+    drawText(
+      48,
+      365,
+      "Tagihan aktif dengan tanggal jatuh tempo terdekat",
+      10,
+      "F2",
+      colors.navy,
+    );
+    drawText(
+      48,
+      350,
+      "Daftar mengikuti monitoring dashboard (maksimal 8 tagihan).",
+      8,
+      "F1",
+      colors.muted,
+    );
+
+    const invoiceTableX = 48;
+    const invoiceTableTop = 337;
+    const invoiceColumnWidths = [112, 170, 102, 126, 126, 110];
+    const invoiceTableWidth = invoiceColumnWidths.reduce(
+      (sum, width) => sum + width,
+      0,
+    );
+    const invoiceHeaderHeight = 26;
+    const invoiceRowHeight = 29;
+    const invoiceHeaders = [
+      "NO. INVOICE",
+      "CUSTOMER",
+      "JATUH TEMPO",
+      "SISA TAGIHAN",
+      "STATUS TAGIHAN",
+      "PEMBAYARAN",
+    ];
+    fillRect(
+      invoiceTableX,
+      invoiceTableTop - invoiceHeaderHeight,
+      invoiceTableWidth,
+      invoiceHeaderHeight,
+      colors.navy,
+    );
+    let invoiceColumnX = invoiceTableX;
+    invoiceHeaders.forEach((header, index) => {
+      drawText(
+        invoiceColumnX + 6,
+        invoiceTableTop - 17,
+        header,
+        7,
+        "F2",
+        colors.white,
+      );
+      invoiceColumnX += invoiceColumnWidths[index];
+    });
+
+    const invoiceStatusLabels = {
+      overdue: "Jatuh Tempo",
+      partially_paid: "Cicilan",
+      unpaid: "Belum Lunas",
+    };
+    const invoiceRows = invoices.map((invoice) => {
+      const dueDate = new Date(
+        `${String(invoice.due_date || "").slice(0, 10)}T00:00:00`,
+      );
+      const dueDateLabel = Number.isNaN(dueDate.getTime())
+        ? String(invoice.due_date || "-")
+        : new Intl.DateTimeFormat("id-ID", {
+            day: "numeric",
+            month: "short",
+            year: "numeric",
+          }).format(dueDate);
+      return [
+        invoice.invoice_number || "-",
+        invoice.company_name || "-",
+        dueDateLabel,
+        formatRupiah(invoice.remaining_amount),
+        invoiceStatusLabels[invoice.status] || invoice.status || "-",
+        invoice.status === "overdue" ? "Tertunggak" : "Aktif",
+      ];
+    });
+
+    let invoiceRowTop = invoiceTableTop - invoiceHeaderHeight;
+    if (!invoiceRows.length) {
+      const rowBottom = invoiceRowTop - invoiceRowHeight;
+      fillRect(
+        invoiceTableX,
+        rowBottom,
+        invoiceTableWidth,
+        invoiceRowHeight,
+        colors.white,
+      );
+      drawText(
+        invoiceTableX + 8,
+        invoiceRowTop - 18,
+        "Tidak ada tagihan aktif.",
+        8,
+        "F1",
+        colors.muted,
+      );
+      drawLine(
+        invoiceTableX,
+        rowBottom,
+        invoiceTableX + invoiceTableWidth,
+        rowBottom,
+        colors.line,
+        0.6,
+      );
+      invoiceRowTop = rowBottom;
+    }
+    invoiceRows.forEach((row, rowIndex) => {
+      const rowBottom = invoiceRowTop - invoiceRowHeight;
+      fillRect(
+        invoiceTableX,
+        rowBottom,
+        invoiceTableWidth,
+        invoiceRowHeight,
+        rowIndex % 2 === 0 ? colors.white : colors.pale,
+      );
+      let x = invoiceTableX;
+      row.forEach((value, cellIndex) => {
+        const fontSize = cellIndex === 1 ? 8 : 7.5;
+        const lines = formatCellLines(
+          value,
+          invoiceColumnWidths[cellIndex] - 12,
+          fontSize,
+        );
+        lines.slice(0, 2).forEach((line, lineIndex) => {
+          drawText(
+            x + 6,
+            invoiceRowTop - 13 - lineIndex * 9,
+            line,
+            fontSize,
+            cellIndex === 3 ? "F2" : "F1",
+            cellIndex === 3 ? colors.navy : colors.ink,
+          );
+        });
+        x += invoiceColumnWidths[cellIndex];
+      });
+      drawLine(
+        invoiceTableX,
+        rowBottom,
+        invoiceTableX + invoiceTableWidth,
+        rowBottom,
+        colors.line,
+        0.6,
+      );
+      invoiceRowTop = rowBottom;
+    });
+    let invoiceGridX = invoiceTableX;
+    drawLine(
+      invoiceTableX,
+      invoiceTableTop,
+      invoiceTableX + invoiceTableWidth,
+      invoiceTableTop,
+      colors.line,
+      0.8,
+    );
+    invoiceColumnWidths.slice(0, -1).forEach((width) => {
+      invoiceGridX += width;
+      drawLine(
+        invoiceGridX,
+        invoiceTableTop,
+        invoiceGridX,
+        invoiceRowTop,
+        colors.line,
+        0.6,
+      );
+    });
+    drawLine(
+      invoiceTableX,
+      invoiceTableTop - invoiceHeaderHeight,
+      invoiceTableX + invoiceTableWidth,
+      invoiceTableTop - invoiceHeaderHeight,
+      colors.line,
+      0.6,
+    );
+    drawLine(
+      invoiceTableX,
+      invoiceRowTop,
+      invoiceTableX,
+      invoiceTableTop,
+      colors.line,
+      0.6,
+    );
+    drawLine(
+      invoiceTableX + invoiceTableWidth,
+      invoiceRowTop,
+      invoiceTableX + invoiceTableWidth,
+      invoiceTableTop,
+      colors.line,
+      0.6,
+    );
+    drawLine(48, 61, 794, 61, colors.line, 0.8);
+    drawText(
+      48,
+      42,
+      "CV. SUMBER ARTHA  |  Monitoring piutang dan jatuh tempo",
+      7.5,
+      "F1",
+      colors.muted,
+    );
+    drawText(744, 42, "DASHBOARD", 7.5, "F2", colors.muted);
+    const pageTwoContent = streamLines.join("\n");
+
     const objects = [
       "<< /Type /Catalog /Pages 2 0 R >>",
-      "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
-      "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 4 0 R /F2 5 0 R >> >> /Contents 6 0 R >>",
+      "<< /Type /Pages /Kids [3 0 R 7 0 R] /Count 2 >>",
+      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 842 595] /Resources << /Font << /F1 4 0 R /F2 5 0 R >>${logoBytes ? " /XObject << /Im1 9 0 R >>" : ""} >> /Contents 6 0 R >>`,
       "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
       "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>",
-      `<< /Length ${contentStream.length} >>\nstream\n${contentStream}\nendstream`,
+      `<< /Length ${pageOneContent.length} >>\nstream\n${pageOneContent}\nendstream`,
+      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 842 595] /Resources << /Font << /F1 4 0 R /F2 5 0 R >>${logoBytes ? " /XObject << /Im1 9 0 R >>" : ""} >> /Contents 8 0 R >>`,
+      `<< /Length ${pageTwoContent.length} >>\nstream\n${pageTwoContent}\nendstream`,
     ];
+    if (logoBytes) {
+      const encodedLogo = encodeAscii85(logoBytes);
+      objects.push(
+        `<< /Type /XObject /Subtype /Image /Width 128 /Height 128 /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter [/ASCII85Decode /DCTDecode] /Length ${encodedLogo.length} >>\nstream\n${encodedLogo}\nendstream`,
+      );
+    }
 
     let pdf = "%PDF-1.4\n";
     const offsets = [0];
@@ -523,14 +1055,14 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   if (btnPrintReport) {
-    btnPrintReport.addEventListener("click", () => {
+    btnPrintReport.addEventListener("click", async () => {
       const reportData = periodData[selectedPeriodKey];
       if (!reportData) {
         showToast("Data laporan untuk periode ini tidak tersedia.");
         return;
       }
 
-      const reportFile = createDashboardReportPdf(
+      const reportFile = await createDashboardReportPdf(
         getPeriodLabel(selectedPeriodKey),
         reportData,
       );

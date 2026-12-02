@@ -150,31 +150,105 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   }
 
-  function printReport() {
+  async function printReport() {
     if (!deliveriesLoaded) {
       notify("Data surat jalan belum tersedia untuk dicetak.");
       return;
     }
 
-    const received = deliveries.filter(
+    let deliveryDetails;
+    try {
+      deliveryDetails = await Promise.all(
+        deliveries.map((delivery) =>
+          request(`/api/admin/deliveries/${encodeURIComponent(delivery.id)}`),
+        ),
+      );
+    } catch (error) {
+      notify(error.message || "Detail surat jalan tidak dapat dimuat.");
+      return;
+    }
+
+    const received = deliveryDetails.filter(
       (delivery) => delivery.received_status,
     ).length;
-    const inTransit = deliveries.length - received;
-    const rows = deliveries.length
-      ? deliveries
-          .map((delivery) => {
-            const statusLabel = delivery.received_status
-              ? "Selesai diterima"
-              : "Dalam pengiriman";
+    const inTransit = deliveryDetails.length - received;
+    const customerGroups = new Map();
+    deliveryDetails.forEach((delivery) => {
+      const customerName = delivery.company_name || "Customer tidak diketahui";
+      const customerDeliveries = customerGroups.get(customerName) || [];
+      customerDeliveries.push(delivery);
+      customerGroups.set(customerName, customerDeliveries);
+    });
+
+    const rows = customerGroups.size
+      ? [...customerGroups.entries()]
+          .sort(([customerA], [customerB]) =>
+            customerA.localeCompare(customerB, "id"),
+          )
+          .map(([customerName, customerDeliveries]) => {
+            const shipmentRows = customerDeliveries
+              .map((delivery, index) => {
+                const statusLabel = delivery.received_status
+                  ? "Selesai diterima"
+                  : "Dalam pengiriman";
+                const statusClass = delivery.received_status
+                  ? "received"
+                  : "in-transit";
+                const items = delivery.items.length
+                  ? delivery.items
+                      .map(
+                        (item) =>
+                          `${escapeHtml(item.drawer_type_code)} — ${Number(item.quantity_shipped) || 0} pcs (${Number(item.finished_length_mm)} × ${Number(item.finished_width_mm)} × ${Number(item.finished_height_mm)} mm)`,
+                      )
+                      .join("<br>")
+                  : "-";
+                const sectionEnd =
+                  index === customerDeliveries.length - 1
+                    ? " customer-section-end"
+                    : "";
+                return `
+                  <tr class="delivery-summary-row">
+                    <td>${escapeHtml(delivery.delivery_note_number)}</td>
+                    <td>${escapeHtml(delivery.po_number)}</td>
+                    <td>${formatDate(delivery.delivery_date)}</td>
+                    <td>${formatDate(delivery.received_date)}</td>
+                    <td>${Number(delivery.quantity_shipped) || 0} pcs</td>
+                    <td><span class="delivery-status ${statusClass}">${statusLabel}</span></td>
+                  </tr>
+                  <tr class="delivery-detail-row${sectionEnd}">
+                    <td colspan="6">
+                      <table class="delivery-details">
+                        <thead>
+                          <tr>
+                            <th>Nomor Kendaraan</th>
+                            <th>Pengemudi</th>
+                            <th>Nomor QC</th>
+                            <th>Rincian Barang</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          <tr>
+                            <td>${escapeHtml(delivery.truck_plate_number || "-")}</td>
+                            <td>${escapeHtml(delivery.driver_name || "-")}</td>
+                            <td>${escapeHtml(delivery.inspection_number || "-")}</td>
+                            <td>${items}</td>
+                          </tr>
+                        </tbody>
+                      </table>
+                    </td>
+                  </tr>
+                `;
+              })
+              .join("");
+
             return `
-              <tr>
-                <td>${escapeHtml(delivery.delivery_note_number)}</td>
-                <td>${escapeHtml(delivery.po_number)}</td>
-                <td>${escapeHtml(delivery.company_name)}</td>
-                <td>${formatDate(delivery.delivery_date)}</td>
-                <td>${Number(delivery.quantity_shipped) || 0} pcs</td>
-                <td>${statusLabel}</td>
+              <tr class="customer-section-heading">
+                <th colspan="6">
+                  Customer: ${escapeHtml(customerName)}
+                  <span>${customerDeliveries.length} surat jalan</span>
+                </th>
               </tr>
+              ${shipmentRows}
             `;
           })
           .join("")
@@ -182,21 +256,32 @@ document.addEventListener("DOMContentLoaded", () => {
 
     const report = document.getElementById("sjPrintReport");
     report.innerHTML = `
-      <h1>Laporan Surat Jalan</h1>
-      <p class="sj-report-date">Dicetak ${new Date().toLocaleDateString("id-ID")}</p>
-      <div class="sj-report-summary">
-        <p>Total surat jalan<strong>${deliveries.length}</strong></p>
-        <p>Dalam pengiriman<strong>${inTransit}</strong></p>
-        <p>Selesai diterima<strong>${received}</strong></p>
+      <div class="print-report-header">
+        <div>
+          <p class="report-company">CV. SUMBER ARTHA</p>
+          <h1>Laporan Surat Jalan</h1>
+          <p class="report-subtitle">Rekap pengiriman dan penerimaan barang</p>
+        </div>
+        <img src="../../assets/favicon.ico" alt="CV. Sumber Artha" />
       </div>
+      <p class="sj-report-date">Dicetak ${new Date().toLocaleDateString("id-ID")}</p>
+      <table class="sj-report-summary">
+        <tbody>
+          <tr>
+            <td><span class="summary-label">Total Surat Jalan</span><strong class="summary-value">${deliveryDetails.length}</strong></td>
+            <td><span class="summary-label">Dalam Pengiriman</span><strong class="summary-value">${inTransit}</strong></td>
+            <td><span class="summary-label">Selesai Diterima</span><strong class="summary-value">${received}</strong></td>
+          </tr>
+        </tbody>
+      </table>
       <h2>Daftar Surat Jalan</h2>
-      <table>
+      <table class="delivery-report-table">
         <thead>
           <tr>
             <th>No. Surat Jalan</th>
             <th>No. PO</th>
-            <th>Customer</th>
             <th>Tanggal Kirim</th>
+            <th>Tanggal Diterima</th>
             <th>Jumlah</th>
             <th>Status</th>
           </tr>
@@ -204,6 +289,12 @@ document.addEventListener("DOMContentLoaded", () => {
         <tbody>${rows}</tbody>
       </table>
     `;
+    try {
+      await report.querySelector(".print-report-header img").decode();
+    } catch {
+      notify("Logo perusahaan tidak dapat dimuat untuk dicetak.");
+      return;
+    }
     window.print();
   }
 
