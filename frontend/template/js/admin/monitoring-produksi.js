@@ -53,11 +53,23 @@ document.addEventListener("DOMContentLoaded", () => {
     return cell;
   }
 
+  function formatDateTime(value) {
+    if (!value) return "-";
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return "-";
+    return date.toLocaleString("id-ID", {
+      day: "2-digit",
+      month: "short",
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+  }
+
   function showTableMessage(message) {
     tableBody.replaceChildren();
     const row = tableBody.insertRow();
     const cell = row.insertCell();
-    cell.colSpan = 8;
+    cell.colSpan = 11;
     cell.textContent = message;
   }
 
@@ -164,6 +176,9 @@ document.addEventListener("DOMContentLoaded", () => {
         row,
         `${Number(job.total_order_units || 0).toLocaleString("id-ID")} pcs`,
       );
+      addCell(row, formatDateTime(job.started_at));
+      addCell(row, formatDateTime(job.finished_at));
+      addCell(row, job.duration_label || "-");
 
       const statusCell = row.insertCell();
       const statusBadge = document.createElement("span");

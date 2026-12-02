@@ -1296,7 +1296,7 @@ function initConsignmentTracking() {
     if (!orderId || !deliveriesBody) return;
     try {
       const json = await apiRequest(`/api/customer/orders/${orderId}/tracking`);
-      const { order, timeline = [], deliveries = [] } = json.data || {};
+      const { order, timeline = [], deliveries = [], qc_passed: qcPassed = false, invoice = null } = json.data || {};
       renderAcceptanceBox(json.data);
       if (summaryEl && order) {
         const meta = getOrderStatusMeta(order.status);
@@ -1307,6 +1307,80 @@ function initConsignmentTracking() {
         badgeEl.textContent =
           order.status === "completed" ? "Selesai (ACC Customer)" : meta.label;
         badgeEl.className = `status-pill ${meta.pillClass}`;
+      }
+
+      // Banner Cek Lokasi & Pelunasan saat QC lulus & belum lunas
+      let siteVisitHost = document.getElementById("buyerSiteVisitBanner");
+      if (!siteVisitHost && timelineEl && timelineEl.parentNode) {
+        siteVisitHost = document.createElement("div");
+        siteVisitHost.id = "buyerSiteVisitBanner";
+        timelineEl.parentNode.insertBefore(siteVisitHost, timelineEl);
+      }
+      if (siteVisitHost) {
+        const isPaid = invoice && invoice.status === "paid";
+        if (qcPassed && !isPaid && order) {
+          siteVisitHost.innerHTML = `
+            <div style="margin-bottom:1rem;padding:1rem 1.15rem;border-radius:10px;border:1.5px solid #0ea5e9;background:#f0f9ff;color:#0c4a6e;">
+              <div style="font-weight:700;font-size:.92rem;margin-bottom:.35rem;">Produksi &amp; QC Selesai — Siap Cek Fisik / Pelunasan</div>
+              <p style="margin:0 0 .75rem;font-size:.84rem;line-height:1.5;">
+                Produksi &amp; QC selesai. Anda dapat datang langsung ke lokasi <strong>CV. Sumber Artha</strong> untuk mengecek barang, atau langsung melakukan pelunasan agar Surat Jalan dapat diterbitkan.
+              </p>
+              <div style="display:flex;flex-wrap:wrap;gap:.5rem;">
+                <button type="button" id="btnToggleSiteVisitForm" class="btn-chip" style="background:#0284c7;color:#fff;padding:.45rem .85rem;border:none;border-radius:6px;cursor:pointer;font-weight:600;">Jadwalkan Cek Barang ke Lokasi</button>
+                <a href="#invoice" class="btn-chip" style="background:#059669;color:#fff;padding:.45rem .85rem;border-radius:6px;text-decoration:none;font-weight:600;">Pembayaran Pelunasan &rarr;</a>
+              </div>
+              <form id="siteVisitForm" style="display:none;margin-top:.85rem;padding:.85rem;background:#fff;border:1px solid #bae6fd;border-radius:8px;">
+                <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:.65rem;">
+                  <div>
+                    <label style="display:block;font-size:.75rem;font-weight:700;margin-bottom:.2rem;">TANGGAL KUNJUNGAN</label>
+                    <input type="date" id="siteVisitDate" required style="width:100%;padding:.45rem;border:1px solid #cbd5e1;border-radius:6px;" />
+                  </div>
+                  <div>
+                    <label style="display:block;font-size:.75rem;font-weight:700;margin-bottom:.2rem;">NAMA PERWAKILAN</label>
+                    <input type="text" id="siteVisitVisitor" placeholder="Nama PIC / Inspector" required style="width:100%;padding:.45rem;border:1px solid #cbd5e1;border-radius:6px;" />
+                  </div>
+                </div>
+                <div style="margin-top:.6rem;">
+                  <label style="display:block;font-size:.75rem;font-weight:700;margin-bottom:.2rem;">CATATAN KUNJUNGAN (OPSIONAL)</label>
+                  <input type="text" id="siteVisitNotes" placeholder="Contoh: Cek sampel 50 pcs di gudang" style="width:100%;padding:.45rem;border:1px solid #cbd5e1;border-radius:6px;" />
+                </div>
+                <div style="margin-top:.65rem;display:flex;justify-content:flex-end;gap:.5rem;">
+                  <button type="submit" style="background:#0284c7;color:#fff;border:none;padding:.45rem .9rem;border-radius:6px;font-weight:600;cursor:pointer;">Kirim Jadwal Kunjungan</button>
+                </div>
+              </form>
+            </div>
+          `;
+          const toggleBtn = document.getElementById("btnToggleSiteVisitForm");
+          const svForm = document.getElementById("siteVisitForm");
+          toggleBtn?.addEventListener("click", () => {
+            svForm.style.display = svForm.style.display === "none" ? "block" : "none";
+          });
+          svForm?.addEventListener("submit", async (ev) => {
+            ev.preventDefault();
+            try {
+              const svRes = await fetch(`${API_BASE}/api/customer/orders/${order.id}/site-visit`, {
+                method: "POST",
+                credentials: "include",
+                headers: { "Content-Type": "application/json", Accept: "application/json" },
+                body: JSON.stringify({
+                  visit_date: document.getElementById("siteVisitDate").value,
+                  visitor_name: document.getElementById("siteVisitVisitor").value.trim(),
+                  notes: document.getElementById("siteVisitNotes").value.trim(),
+                }),
+              });
+              const svJson = await svRes.json();
+              if (!svRes.ok || !svJson.success) {
+                throw new Error(svJson.message || "Gagal menjadwalkan kunjungan.");
+              }
+              showToast(svJson.message || "Jadwal cek barang ke lokasi tersimpan.");
+              loadOrderTracking(order.id);
+            } catch (err) {
+              showToast(err.message);
+            }
+          });
+        } else {
+          siteVisitHost.innerHTML = "";
+        }
       }
       if (timelineEl) {
         timelineEl.innerHTML = timeline.length
@@ -1741,8 +1815,112 @@ function initRMAManager() {
 }
 
 // ----------------------------------------------------------------------------
-// 7. Toast Notification Utility
+// 7. Actionable Rejection Guidance & Toast Notification Utility
 // ----------------------------------------------------------------------------
+function buildRejectionGuidanceCard({ title, reason, instruction, ctaLabel, ctaHref, ctaId }) {
+  const esc = (s) =>
+    String(s ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  return `
+    <div style="margin:0.85rem 0;padding:1rem 1.15rem;border-radius:10px;border:1.5px solid #f87171;background:#fef2f2;color:#7f1d1d;">
+      <div style="font-weight:700;font-size:0.92rem;margin-bottom:0.3rem;">&#9888; ${esc(title)}</div>
+      <div style="font-size:0.84rem;margin-bottom:0.25rem;"><strong>Alasan Penolakan:</strong> ${esc(reason || "Dokumen tidak memenuhi syarat verifikasi.")}</div>
+      <div style="font-size:0.83rem;margin-bottom:0.65rem;"><strong>Langkah Berikutnya:</strong> ${esc(instruction)}</div>
+      <a ${ctaId ? `id="${esc(ctaId)}"` : ""} href="${esc(ctaHref)}" style="display:inline-block;background:#dc2626;color:#fff;padding:0.45rem 0.9rem;border-radius:6px;text-decoration:none;font-size:0.82rem;font-weight:700;">${esc(ctaLabel)}</a>
+    </div>
+  `;
+}
+
+async function initBuyerRejectionGuidance() {
+  const API_BASE = `${window.location.protocol}//${window.location.hostname}:4000`;
+  const mainContainer = document.querySelector(".buyer-main-content") || document.querySelector("main");
+  if (!mainContainer) return;
+
+  let host = document.getElementById("buyerRejectionGuidanceHost");
+  if (!host) {
+    host = document.createElement("div");
+    host.id = "buyerRejectionGuidanceHost";
+    mainContainer.prepend(host);
+  }
+
+  try {
+    const [ordersRes, invRes, rmaRes] = await Promise.all([
+      fetch(`${API_BASE}/api/customer/orders`, { credentials: "include", headers: { Accept: "application/json" } }).then((r) => r.json()).catch(() => null),
+      fetch(`${API_BASE}/api/customer/invoices`, { credentials: "include", headers: { Accept: "application/json" } }).then((r) => r.json()).catch(() => null),
+      fetch(`${API_BASE}/api/customer/rma`, { credentials: "include", headers: { Accept: "application/json" } }).then((r) => r.json()).catch(() => null),
+    ]);
+
+    const cards = [];
+
+    // 1. Cek DP Ditolak
+    const orders = (ordersRes && ordersRes.success && Array.isArray(ordersRes.data)) ? ordersRes.data : [];
+    const rejectedDpOrder = orders.find((o) => o.dp_verification_status === "rejected");
+    if (rejectedDpOrder) {
+      cards.push(
+        buildRejectionGuidanceCard({
+          title: `Bukti Pembayaran DP Ditolak (${rejectedDpOrder.order_number})`,
+          reason: rejectedDpOrder.dp_rejection_notes || "Bukti DP ditolak oleh Admin.",
+          instruction: "Silakan periksa nominal DP dan unggah ulang bukti transfer yang valid.",
+          ctaLabel: "Unggah Ulang Bukti DP \u2192",
+          ctaHref: `quotation-kontrak.html?order_id=${encodeURIComponent(rejectedDpOrder.id)}#dpPaymentSection`,
+        }),
+      );
+    }
+
+    // 2. Cek Pelunasan Invoice Ditolak (khususnya di tracking-tagihan.html atau dashboard)
+    const invoices = (invRes && invRes.success && Array.isArray(invRes.data)) ? invRes.data : [];
+    const rejectedInv = invoices.find((i) => i.latest_payment_status === "rejected");
+    if (rejectedInv) {
+      cards.push(
+        buildRejectionGuidanceCard({
+          title: `Bukti Pelunasan Invoice Ditolak (${rejectedInv.invoice_number})`,
+          reason: rejectedInv.latest_payment_notes || "Bukti pelunasan ditolak oleh Admin.",
+          instruction: "Silakan periksa kembali nominal transfer dan unggah ulang bukti pelunasan yang valid.",
+          ctaLabel: "Unggah Ulang Bukti Pelunasan \u2192",
+          ctaHref: "tracking-tagihan.html#invoice",
+        }),
+      );
+    }
+
+    // 3. Cek Klaim RMA Ditolak
+    const rmas = (rmaRes && rmaRes.success && Array.isArray(rmaRes.data)) ? rmaRes.data : [];
+    const rejectedRma = rmas.find((r) => r.verification_status === "rejected");
+    if (rejectedRma) {
+      cards.push(
+        buildRejectionGuidanceCard({
+          title: `Klaim RMA Ditolak (${rejectedRma.rma_number})`,
+          reason: rejectedRma.claim_reason || "Klaim RMA belum dapat disetujui.",
+          instruction: "Ajukan ulang klaim RMA dengan bukti foto/video yang lebih jelas atau hubungi tim Admin kami.",
+          ctaLabel: "Ajukan Ulang Klaim RMA \u2192",
+          ctaHref: "tracking-tagihan.html#rma",
+        }),
+      );
+    }
+
+    host.innerHTML = cards.join("");
+
+    // Auto-focus #dpPaymentSection jika dibuka dengan ?order_id=...#dpPaymentSection
+    if (window.location.hash === "#dpPaymentSection") {
+      const dpSec = document.getElementById("dpPaymentSection");
+      if (dpSec) {
+        dpSec.style.display = "block";
+        dpSec.scrollIntoView({ behavior: "smooth" });
+        const dpInput = document.getElementById("dpReceiptInput");
+        if (dpInput) dpInput.focus();
+      }
+    }
+  } catch {
+    // Abaikan jika belum login
+  }
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+  initBuyerRejectionGuidance();
+});
+
 function showToast(message, duration = 3500) {
   let toastWrap = document.getElementById("toastContainer");
   if (!toastWrap) {

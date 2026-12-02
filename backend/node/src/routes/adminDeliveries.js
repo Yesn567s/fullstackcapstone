@@ -11,7 +11,7 @@ const router = express.Router();
 
 const createDeliverySchema = Joi.object({
   order_id: Joi.number().integer().positive().required(),
-  delivery_note_number: Joi.string().trim().min(1).max(50).required(),
+  delivery_note_number: Joi.string().trim().max(50).allow("", null).optional(),
   delivery_date: Joi.date().iso().required(),
   truck_plate_number: Joi.string().trim().min(1).max(20).required(),
   driver_name: Joi.string().trim().max(100).allow("", null).default(null),

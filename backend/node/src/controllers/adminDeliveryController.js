@@ -1,10 +1,31 @@
 const db = require("../config/db");
+const { generateSequentialCode } = require("../utils/codeGenerator");
 
 const SHIPPABLE_ORDER_STATUSES = [
   "ready_for_production",
   "in_production",
   "partially_shipped",
 ];
+
+function computePaymentSummary(row) {
+  const totalOrderValue = Number(row.total_order_value || 0);
+  const verifiedDp = Number(row.verified_dp || 0);
+  const verifiedInvoicePaid = Number(row.verified_invoice_paid || 0);
+  const invoicePaid = row.invoice_status === "paid";
+  const totalPaid = invoicePaid
+    ? Math.max(totalOrderValue, verifiedDp + verifiedInvoicePaid)
+    : verifiedDp + verifiedInvoicePaid;
+  const remainingBalance = invoicePaid
+    ? 0
+    : Math.max(totalOrderValue - totalPaid, 0);
+  const isPaidOff = invoicePaid || remainingBalance <= 0;
+  return {
+    total_order_value: totalOrderValue,
+    total_paid: totalPaid,
+    remaining_balance: remainingBalance,
+    is_paid_off: isPaidOff,
+  };
+}
 
 async function listDeliveries(req, res) {
   try {
@@ -31,7 +52,24 @@ async function listDeliveries(req, res) {
 async function listShippableOrders(req, res) {
   try {
     const [rows] = await db.execute(
-      `SELECT o.id, o.order_number, o.po_number, c.company_name
+      `SELECT o.id, o.order_number, o.po_number, o.total_order_value, c.company_name,
+              COALESCE((
+                SELECT SUM(dp.paid_amount)
+                FROM dp_payments dp
+                WHERE dp.order_id = o.id AND dp.verification_status = 'verified'
+              ), 0) AS verified_dp,
+              COALESCE((
+                SELECT SUM(ip.amount_paid)
+                FROM invoice_payments ip
+                JOIN invoices inv ON inv.id = ip.invoice_id
+                WHERE inv.order_id = o.id AND ip.verification_status = 'verified'
+              ), 0) AS verified_invoice_paid,
+              (
+                SELECT inv.status
+                FROM invoices inv
+                WHERE inv.order_id = o.id
+                LIMIT 1
+              ) AS invoice_status
        FROM orders o
        JOIN customers c ON c.id = o.customer_id
        WHERE o.status IN (?, ?, ?)
@@ -65,7 +103,14 @@ async function listShippableOrders(req, res) {
        ORDER BY o.order_date DESC, o.id DESC`,
       SHIPPABLE_ORDER_STATUSES,
     );
-    return res.json({ success: true, data: rows });
+    const enriched = rows.map((row) => ({
+      id: row.id,
+      order_number: row.order_number,
+      po_number: row.po_number,
+      company_name: row.company_name,
+      ...computePaymentSummary(row),
+    }));
+    return res.json({ success: true, data: enriched });
   } catch (error) {
     console.error("List shippable orders error:", error);
     return res.status(500).json({
@@ -86,7 +131,24 @@ async function getOrderForDelivery(req, res) {
 
   try {
     const [[order]] = await db.execute(
-      `SELECT o.id, o.order_number, o.po_number, o.status, c.company_name
+      `SELECT o.id, o.order_number, o.po_number, o.status, o.total_order_value, c.company_name,
+              COALESCE((
+                SELECT SUM(dp.paid_amount)
+                FROM dp_payments dp
+                WHERE dp.order_id = o.id AND dp.verification_status = 'verified'
+              ), 0) AS verified_dp,
+              COALESCE((
+                SELECT SUM(ip.amount_paid)
+                FROM invoice_payments ip
+                JOIN invoices inv ON inv.id = ip.invoice_id
+                WHERE inv.order_id = o.id AND ip.verification_status = 'verified'
+              ), 0) AS verified_invoice_paid,
+              (
+                SELECT inv.status
+                FROM invoices inv
+                WHERE inv.order_id = o.id
+                LIMIT 1
+              ) AS invoice_status
        FROM orders o
        JOIN customers c ON c.id = o.customer_id
        WHERE o.id = ?
@@ -157,10 +219,16 @@ async function getOrderForDelivery(req, res) {
       }
     }
 
+    const paymentSummary = computePaymentSummary(order);
     return res.json({
       success: true,
       data: {
-        ...order,
+        id: order.id,
+        order_number: order.order_number,
+        po_number: order.po_number,
+        status: order.status,
+        company_name: order.company_name,
+        ...paymentSummary,
         qc_inspection_id: inspection.id,
         is_rma_replacement: isRmaReplacement,
         items,
@@ -230,7 +298,7 @@ async function getDeliveryDetails(req, res) {
 async function createDelivery(req, res) {
   const {
     order_id: orderId,
-    delivery_note_number: deliveryNumber,
+    delivery_note_number: requestedDeliveryNumber,
     delivery_date: deliveryDate,
     truck_plate_number: truckPlate,
     driver_name: driverName,
@@ -244,7 +312,7 @@ async function createDelivery(req, res) {
     await connection.beginTransaction();
 
     const [[order]] = await connection.execute(
-      "SELECT id, order_number, status FROM orders WHERE id = ? FOR UPDATE",
+      "SELECT id, order_number, status, total_order_value FROM orders WHERE id = ? FOR UPDATE",
       [orderId],
     );
     if (!order) {
@@ -259,6 +327,44 @@ async function createDelivery(req, res) {
       return res.status(409).json({
         success: false,
         message: "Status PO belum mengizinkan pengiriman.",
+      });
+    }
+
+    const [[paymentRow]] = await connection.execute(
+      `SELECT
+         COALESCE((
+           SELECT SUM(dp.paid_amount)
+           FROM dp_payments dp
+           WHERE dp.order_id = ? AND dp.verification_status = 'verified'
+         ), 0) AS verified_dp,
+         COALESCE((
+           SELECT SUM(ip.amount_paid)
+           FROM invoice_payments ip
+           JOIN invoices inv ON inv.id = ip.invoice_id
+           WHERE inv.order_id = ? AND ip.verification_status = 'verified'
+         ), 0) AS verified_invoice_paid,
+         (
+           SELECT inv.status
+           FROM invoices inv
+           WHERE inv.order_id = ?
+           LIMIT 1
+         ) AS invoice_status`,
+      [orderId, orderId, orderId],
+    );
+    const paymentSummary = computePaymentSummary({
+      total_order_value: order.total_order_value,
+      ...(paymentRow || {}),
+    });
+    if (!paymentSummary.is_paid_off && paymentSummary.remaining_balance > 0) {
+      await connection.rollback();
+      return res.status(422).json({
+        success: false,
+        message: `Surat Jalan tidak dapat diterbitkan sebelum pembayaran PO lunas. Sisa tagihan: Rp ${Math.round(paymentSummary.remaining_balance).toLocaleString("id-ID")}.`,
+        data: {
+          total_order_value: paymentSummary.total_order_value,
+          total_paid: paymentSummary.total_paid,
+          remaining_balance: paymentSummary.remaining_balance,
+        },
       });
     }
 
@@ -335,6 +441,16 @@ async function createDelivery(req, res) {
         }
       }
     }
+
+    const deliveryNumber =
+      requestedDeliveryNumber && String(requestedDeliveryNumber).trim()
+        ? String(requestedDeliveryNumber).trim()
+        : await generateSequentialCode(connection, {
+            table: "deliveries",
+            column: "delivery_note_number",
+            prefix: "SJ",
+            date: deliveryDate,
+          });
 
     const totalQuantity = requestedItems.reduce(
       (total, item) => total + item.quantity,

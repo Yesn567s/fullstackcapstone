@@ -208,8 +208,8 @@ describe('Upload static serving & End-to-End Admin Optimize -> Operator -> QC ->
       if (query.includes('SELECT id, order_number, status FROM orders')) {
         return Promise.resolve([[{ id: 7, order_number: 'PO-TEST-001', status: 'in_production' }], []]);
       }
-      if (query.includes('SELECT id, order_number FROM orders')) {
-        return Promise.resolve([[{ id: 7, order_number: 'PO-TEST-001' }], []]);
+      if (query.includes('FROM orders WHERE id = ? FOR UPDATE')) {
+        return Promise.resolve([[{ id: 7, order_number: 'PO-TEST-001', total_order_value: 0, top_days: 90 }], []]);
       }
       return Promise.resolve([{ insertId: 77 }, []]);
     });

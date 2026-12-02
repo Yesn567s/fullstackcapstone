@@ -7,6 +7,7 @@ const db = require('../config/db');
 const fs = require('fs');
 const path = require('path');
 const { UPLOAD_ROOT } = require('../middleware/upload');
+const { generateSequentialCode } = require('../utils/codeGenerator');
 
 // Helper: Muat seluruh riwayat negosiasi beserta rincian harga per item
 async function loadOrderNegotiations(conn, orderId) {
@@ -341,6 +342,7 @@ exports.getOrders = async (req, res) => {
               (SELECT COUNT(*) FROM contract_approvals ca WHERE ca.order_id = o.id) AS contract_signed,
               (SELECT COALESCE(SUM(dp.paid_amount), 0) FROM dp_payments dp WHERE dp.order_id = o.id) AS dp_paid,
               (SELECT dp.verification_status FROM dp_payments dp WHERE dp.order_id = o.id ORDER BY dp.id DESC LIMIT 1) AS dp_verification_status,
+              (SELECT dp.rejection_notes FROM dp_payments dp WHERE dp.order_id = o.id ORDER BY dp.id DESC LIMIT 1) AS dp_rejection_notes,
               (SELECT COUNT(*) FROM deliveries d WHERE d.order_id = o.id) AS shipment_count
        FROM orders o
        WHERE o.customer_id = ?
@@ -1069,6 +1071,22 @@ exports.getTracking = async (req, res) => {
         String(l.status_description || '').includes('ACC Final'),
     );
 
+    const [[qc]] = await db.execute(
+      `SELECT overall_status, inspection_date
+       FROM qc_inspections
+       WHERE order_id = ?
+       ORDER BY inspection_date DESC, id DESC
+       LIMIT 1`,
+      [order.id],
+    );
+    const [[inv]] = await db.execute(
+      `SELECT id, invoice_number, status, total_amount, paid_amount
+       FROM invoices
+       WHERE order_id = ?
+       LIMIT 1`,
+      [order.id],
+    );
+
     return ok(res, {
       order,
       timeline,
@@ -1077,10 +1095,52 @@ exports.getTracking = async (req, res) => {
       final_accepted: finalAccepted,
       pending_rma_count: Number(rmaStats?.pending_rma_count || 0),
       verified_rma_count: Number(rmaStats?.verified_rma_count || 0),
+      qc_passed: Boolean(qc && qc.overall_status === 'passed'),
+      invoice: inv || null,
     });
   } catch (error) {
     console.error('getTracking error:', error);
     return fail(res, 500, 'Tracking gagal dimuat.');
+  }
+};
+
+exports.scheduleSiteVisit = async (req, res) => {
+  try {
+    const order = await getOwnedOrder(req.params.id, req.customer.id);
+    if (!order) return fail(res, 404, 'PO tidak ditemukan.');
+
+    const visitDate = String(req.body.visit_date || '').trim().slice(0, 10);
+    const visitorName = String(req.body.visitor_name || '').trim();
+    const notes = String(req.body.notes || '').trim();
+
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(visitDate)) {
+      return fail(res, 422, 'Tanggal kunjungan (visit_date) wajib diisi dengan format YYYY-MM-DD.');
+    }
+    if (!visitorName) {
+      return fail(res, 422, 'Nama perwakilan pengunjung (visitor_name) wajib diisi.');
+    }
+
+    const description = `[Site Visit] Jadwal cek fisik barang ke lokasi pabrik CV. Sumber Artha pada ${visitDate} oleh ${visitorName}.${notes ? ` Catatan: ${notes}` : ''}`;
+
+    await db.execute(
+      `INSERT INTO po_tracking_logs (order_id, stage, status_description, updated_by)
+       VALUES (?, 'QC_Inspection', ?, ?)`,
+      [order.id, description, req.user.userId],
+    );
+
+    return res.status(201).json({
+      success: true,
+      message: 'Jadwal kunjungan cek barang ke lokasi pabrik berhasil dicatat.',
+      data: {
+        order_id: order.id,
+        visit_date: visitDate,
+        visitor_name: visitorName,
+        notes: notes || null,
+      },
+    });
+  } catch (error) {
+    console.error('scheduleSiteVisit error:', error);
+    return fail(res, 500, 'Jadwal kunjungan gagal disimpan.');
   }
 };
 
@@ -1253,7 +1313,11 @@ exports.payInvoice = async (req, res) => {
       return fail(res, 400, 'Bukti transfer pelunasan wajib diunggah.');
     }
 
-    const paymentNumber = `PAY-${Date.now()}-${Math.floor(1000 + Math.random() * 9000)}`;
+    const paymentNumber = await generateSequentialCode(conn, {
+      table: 'invoice_payments',
+      column: 'payment_number',
+      prefix: 'PAY',
+    });
     const proofUrl = `/uploads/payments/${req.file.filename}`;
 
     // Catat sebagai pending; saldo invoice baru bertambah setelah diverifikasi Admin
@@ -1291,10 +1355,13 @@ exports.payInvoice = async (req, res) => {
 exports.getInvoices = async (req, res) => {
   try {
     const [rows] = await db.execute(
-      `SELECT i.id, i.invoice_number, i.invoice_date, i.due_date, i.total_amount, i.paid_amount, i.status,
+      `SELECT i.id, i.order_id, o.order_number, i.invoice_number, i.invoice_date, i.due_date,
+              i.total_amount, i.paid_amount, i.status,
               (i.total_amount - i.paid_amount) AS remaining_amount,
               DATEDIFF(i.due_date, CURDATE()) AS days_until_due,
-              (SELECT COUNT(*) FROM invoice_payments ip WHERE ip.invoice_id = i.id) AS payment_records
+              (SELECT COUNT(*) FROM invoice_payments ip WHERE ip.invoice_id = i.id) AS payment_records,
+              (SELECT ip2.verification_status FROM invoice_payments ip2 WHERE ip2.invoice_id = i.id ORDER BY ip2.id DESC LIMIT 1) AS latest_payment_status,
+              (SELECT ip2.notes FROM invoice_payments ip2 WHERE ip2.invoice_id = i.id ORDER BY ip2.id DESC LIMIT 1) AS latest_payment_notes
        FROM invoices i
        JOIN orders o ON o.id = i.order_id
        WHERE o.customer_id = ?

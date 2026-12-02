@@ -1,6 +1,25 @@
 // src/controllers/operatorController.js
-// Endpoint read-only untuk dashboard Operator.
+// Endpoint portal Operator (RBAC: admin + operator).
 const db = require('../config/db');
+const { generateSequentialCode } = require('../utils/codeGenerator');
+
+function computeDuration(startedAt, finishedAt) {
+  if (!startedAt || !finishedAt) {
+    return { duration_minutes: null, duration_label: null };
+  }
+  const startMs = new Date(startedAt).getTime();
+  const endMs = new Date(finishedAt).getTime();
+  if (Number.isNaN(startMs) || Number.isNaN(endMs) || endMs < startMs) {
+    return { duration_minutes: null, duration_label: null };
+  }
+  const minutes = Math.round((endMs - startMs) / 60000);
+  const hours = Math.floor(minutes / 60);
+  const remMinutes = minutes % 60;
+  const label = hours > 0
+    ? (remMinutes > 0 ? `${hours} jam ${remMinutes} menit` : `${hours} jam`)
+    : `${minutes} menit`;
+  return { duration_minutes: minutes, duration_label: label };
+}
 
 async function getSummary(req, res) {
   try {
@@ -8,7 +27,7 @@ async function getSummary(req, res) {
 
     // 1. Cutting jobs assigned to this operator (pending + in_progress)
     const [jobs] = await db.execute(
-      `SELECT cj.id, cj.job_number, cj.status, cj.created_at, cj.finished_at,
+      `SELECT cj.id, cj.job_number, cj.status, cj.started_at, cj.created_at, cj.finished_at,
               o.order_number, o.id AS order_id,
               m.material_name, m.thickness_mm
        FROM cutting_jobs cj
@@ -76,19 +95,25 @@ async function getJobs(req, res) {
     const [jobs] = await db.execute(
       `SELECT cj.id, cj.job_number, cj.status, cj.source_type, cj.kerf_thickness_mm,
               cj.dovetail_allowance_mm, cj.yield_rate_percent, cj.waste_rate_percent,
-              cj.created_at, cj.finished_at,
-              o.order_number, o.id AS order_id,
+              cj.started_at, cj.created_at, cj.finished_at,
+              o.order_number, o.po_number, o.id AS order_id,
+              c.company_name,
               m.material_name, m.thickness_mm, m.default_length_mm, m.default_width_mm
        FROM cutting_jobs cj
        JOIN orders o ON cj.order_id = o.id
+       LEFT JOIN customers c ON o.customer_id = c.id
        JOIN materials m ON cj.material_id = m.id
        WHERE ${where}
        ORDER BY cj.created_at DESC`,
       params,
     );
 
-    // Ambil patterns untuk tiap job
+    // Ambil patterns untuk tiap job & hitung durasi pengerjaan
     for (const job of jobs) {
+      const duration = computeDuration(job.started_at, job.finished_at);
+      job.duration_minutes = duration.duration_minutes;
+      job.duration_label = duration.duration_label;
+
       const [patterns] = await db.execute(
         `SELECT cp.id, cp.label, cp.pos_x, cp.pos_y, cp.width_mm, cp.height_mm,
                 cp.cut_step_order, cp.is_offcut_usable, ci.component_type
@@ -149,29 +174,41 @@ async function getDeliveries(req, res) {
   }
 }
 
-async function applyJobTransition(connection, jobs, status, staffId) {
+async function applyJobTransition(connection, jobs, status, staffId, options = {}) {
   const checkedOrders = new Set();
+  const { startedAtParam = null, finishedAtParam = null, notes = '' } = options;
+  const noteSuffix = notes ? ` Catatan: ${notes}` : '';
 
   for (const job of jobs) {
+    let trackingDescription;
+
     if (status === 'in_progress') {
       await connection.execute(
-        'UPDATE cutting_jobs SET status = ?, operator_id = ? WHERE id = ?',
-        ['in_progress', staffId, job.id],
+        'UPDATE cutting_jobs SET status = ?, operator_id = ?, started_at = COALESCE(?, NOW()) WHERE id = ?',
+        ['in_progress', staffId, startedAtParam, job.id],
       );
+      trackingDescription = `Pemotongan dimulai (${job.job_number}).${noteSuffix}`;
       await connection.execute(
         `INSERT INTO activity_logs (user_id, order_id, action_type, module_name, reference_id, description)
          VALUES (?, ?, 'START_CUTTING', 'cutting_jobs', ?, ?)`,
-        [staffId, job.order_id, job.id, `Operator memulai pekerjaan ${job.job_number}.`],
+        [staffId, job.order_id, job.id, `Operator memulai pekerjaan ${job.job_number}.${noteSuffix}`],
       );
     } else {
+      const effectiveEnd = finishedAtParam || new Date();
+      const duration = computeDuration(job.started_at, effectiveEnd);
+      const durationText = duration.duration_label
+        ? ` Durasi pengerjaan: ${duration.duration_label}.`
+        : '';
+
       await connection.execute(
-        'UPDATE cutting_jobs SET status = ?, finished_at = NOW() WHERE id = ?',
-        ['completed', job.id],
+        'UPDATE cutting_jobs SET status = ?, finished_at = COALESCE(?, NOW()) WHERE id = ?',
+        ['completed', finishedAtParam, job.id],
       );
+      trackingDescription = `Pemotongan selesai (${job.job_number}).${durationText}${noteSuffix}`;
       await connection.execute(
         `INSERT INTO activity_logs (user_id, order_id, action_type, module_name, reference_id, description)
          VALUES (?, ?, 'FINISH_CUTTING', 'cutting_jobs', ?, ?)`,
-        [staffId, job.order_id, job.id, `Operator menyelesaikan pekerjaan ${job.job_number}.`],
+        [staffId, job.order_id, job.id, `Operator menyelesaikan pekerjaan ${job.job_number}.${durationText}${noteSuffix}`],
       );
     }
 
@@ -189,13 +226,7 @@ async function applyJobTransition(connection, jobs, status, staffId) {
     await connection.execute(
       `INSERT INTO po_tracking_logs (order_id, stage, status_description, updated_by)
        VALUES (?, 'Cutting', ?, ?)`,
-      [
-        job.order_id,
-        status === 'in_progress'
-          ? `Pemotongan dimulai (${job.job_number}).`
-          : `Pemotongan selesai (${job.job_number}).`,
-        staffId,
-      ],
+      [job.order_id, trackingDescription, staffId],
     );
   }
 }
@@ -211,7 +242,7 @@ async function updateJobStatus(req, res) {
   }
 
   const jobId = Number(req.params.id);
-  const { status } = req.body;
+  const { status, started_at: startedAtInput, finished_at: finishedAtInput, notes } = req.body;
   let connection;
 
   if (!Number.isInteger(jobId) || jobId < 1) {
@@ -226,7 +257,7 @@ async function updateJobStatus(req, res) {
     await connection.beginTransaction();
 
     const [[job]] = await connection.execute(
-      'SELECT id, order_id, status, operator_id, job_number FROM cutting_jobs WHERE id = ? FOR UPDATE',
+      'SELECT id, order_id, status, operator_id, job_number, started_at FROM cutting_jobs WHERE id = ? FOR UPDATE',
       [jobId],
     );
 
@@ -239,19 +270,36 @@ async function updateJobStatus(req, res) {
       return res.status(409).json({ success: false, message: 'Pekerjaan sudah selesai.' });
     }
 
+    const operatorId = req.user?.userId || staffId;
+    const startedAtParam = startedAtInput ? new Date(startedAtInput) : null;
+    const finishedAtParam = finishedAtInput ? new Date(finishedAtInput) : null;
+
     if (status === 'in_progress') {
       // Claim job: boleh kalau belum ada operator ATAU sudah milik sendiri.
       if (job.operator_id !== null && Number(job.operator_id) !== Number(staffId)) {
         await connection.rollback();
         return res.status(409).json({ success: false, message: 'Pekerjaan sudah diambil operator lain.' });
       }
-    } else if (job.operator_id === null || Number(job.operator_id) !== Number(staffId)) {
+    } else {
       // completed: hanya operator pemilik job.
-      await connection.rollback();
-      return res.status(403).json({ success: false, message: 'Hanya operator pemilik pekerjaan yang dapat menyelesaikannya.' });
+      if (job.operator_id === null || Number(job.operator_id) !== Number(staffId)) {
+        await connection.rollback();
+        return res.status(403).json({ success: false, message: 'Hanya operator pemilik pekerjaan yang dapat menyelesaikannya.' });
+      }
+      if (finishedAtParam && job.started_at && finishedAtParam.getTime() < new Date(job.started_at).getTime()) {
+        await connection.rollback();
+        return res.status(422).json({
+          success: false,
+          message: 'Waktu selesai (finished_at) tidak boleh lebih awal dari waktu mulai (started_at).',
+        });
+      }
     }
 
-    await applyJobTransition(connection, [job], status, staffId);
+    await applyJobTransition(connection, [job], status, operatorId, {
+      startedAtParam,
+      finishedAtParam,
+      notes,
+    });
 
     await connection.commit();
     return res.json({ success: true, message: `Status diubah ke ${status}.` });
@@ -590,7 +638,7 @@ async function submitQC(req, res) {
     await connection.beginTransaction();
 
     const [[orderRow]] = await connection.execute(
-      'SELECT id, order_number FROM orders WHERE id = ? FOR UPDATE',
+      'SELECT id, order_number, total_order_value, top_days FROM orders WHERE id = ? FOR UPDATE',
       [order_id],
     );
     if (!orderRow) {
@@ -608,6 +656,35 @@ async function submitQC(req, res) {
        squareness_passed ? 1 : 0, dimension_passed ? 1 : 0, overallStatus, notes || null],
     );
     const inspectionId = result.insertId;
+
+    // Jika QC lulus, pastikan invoice pelunasan otomatis dibuat bila belum ada (tidak menunggu Surat Jalan terbit)
+    if (overallStatus === 'passed' && Number(orderRow.total_order_value || 0) > 0) {
+      const [[existingInv]] = await connection.execute(
+        'SELECT id FROM invoices WHERE order_id = ? LIMIT 1',
+        [order_id],
+      );
+      if (!existingInv) {
+        const [[dpRow]] = await connection.execute(
+          "SELECT COALESCE(SUM(paid_amount), 0) AS verified_dp FROM dp_payments WHERE order_id = ? AND verification_status = 'verified'",
+          [order_id],
+        );
+        const verifiedDp = Number(dpRow?.verified_dp || 0);
+        const remainingInvoiceAmount = Math.max(Number(orderRow.total_order_value) - verifiedDp, 0);
+        if (remainingInvoiceAmount > 0) {
+          const invNumber = await generateSequentialCode(connection, {
+            table: 'invoices',
+            column: 'invoice_number',
+            prefix: 'INV',
+          });
+          const topDays = Number(orderRow.top_days || 90);
+          await connection.execute(
+            `INSERT INTO invoices (invoice_number, order_id, invoice_date, due_date, total_amount, paid_amount, status)
+             VALUES (?, ?, CURDATE(), DATE_ADD(CURDATE(), INTERVAL ? DAY), ?, 0, 'unpaid')`,
+            [invNumber, order_id, topDays, remainingInvoiceAmount],
+          );
+        }
+      }
+    }
 
     await connection.execute(
       `INSERT INTO po_tracking_logs (order_id, stage, affected_quantity, status_description, updated_by)
@@ -637,9 +714,51 @@ async function submitQC(req, res) {
   }
 }
 
+async function listOrders(req, res) {
+  try {
+    const [rows] = await db.execute(
+      `SELECT o.id, o.order_number, o.po_number, o.status,
+              c.id AS customer_id, c.company_name,
+              COALESCE((SELECT SUM(oi.quantity) FROM order_items oi WHERE oi.order_id = o.id), 0) AS total_units
+       FROM orders o
+       JOIN customers c ON c.id = o.customer_id
+       WHERE o.status IN ('ready_for_production', 'in_production', 'partially_shipped')
+       ORDER BY o.order_date DESC, o.id DESC`,
+    );
+    return res.json({ success: true, data: rows });
+  } catch (error) {
+    console.error('Operator list orders error:', error);
+    return res.status(500).json({ success: false, message: 'Daftar PO produksi tidak dapat dimuat.' });
+  }
+}
+
+async function listQcInspections(req, res) {
+  try {
+    const [rows] = await db.execute(
+      `SELECT qi.id, qi.order_id, qi.inspection_number, qi.quantity_inspected,
+              qi.inspection_date, qi.squareness_passed, qi.dimension_passed,
+              qi.overall_status, qi.notes,
+              o.order_number, o.po_number, c.company_name,
+              COALESCE(u.full_name, u.username, 'Operator') AS inspector_name
+       FROM qc_inspections qi
+       JOIN orders o ON o.id = qi.order_id
+       JOIN customers c ON c.id = o.customer_id
+       LEFT JOIN users u ON u.id = qi.inspector_id
+       ORDER BY qi.inspection_date DESC, qi.id DESC
+       LIMIT 30`,
+    );
+    return res.json({ success: true, data: rows });
+  } catch (error) {
+    console.error('Operator list QC inspections error:', error);
+    return res.status(500).json({ success: false, message: 'Riwayat inspeksi QC tidak dapat dimuat.' });
+  }
+}
+
 module.exports = {
   getSummary,
   getJobs,
+  listOrders,
+  listQcInspections,
   getDeliveries,
   updateJobStatus,
   bulkUpdateJobStatus,

@@ -448,8 +448,8 @@
                 >No. Surat Jalan<input
                   id="sjNumber"
                   maxlength="50"
-                  placeholder="SJ-2026-001"
-                  required
+                  placeholder="Otomatis oleh sistem (SJ-YYYYMMDD-XXXX)"
+                  readonly
               /></label>
               <label
                 >No. PO<select id="sjPO" required>
@@ -495,11 +495,12 @@
               /></label>
               <label>Satuan<input id="sjUnit" value="pcs" /></label>
             </div>
+            <div id="sjPaymentBanner" style="display:none;margin-top:.85rem;padding:.75rem 1rem;border-radius:.5rem;font-size:.84rem;font-weight:600"></div>
           </div>
           <div class="sj-modal-footer">
             <button id="sjCancel" type="button">Batal</button
             ><button class="sj-save" id="sjSave" type="submit">
-              Simpan Surat Jalan
+              Terbitkan Surat Jalan
             </button>
           </div>
         </form>

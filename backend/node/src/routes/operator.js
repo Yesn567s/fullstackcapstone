@@ -14,6 +14,9 @@ router.use(authMiddleware, requireStaff);
 
 const jobStatusSchema = Joi.object({
   status: Joi.string().valid('in_progress', 'completed').required(),
+  started_at: Joi.date().iso().allow('', null).optional(),
+  finished_at: Joi.date().iso().allow('', null).optional(),
+  notes: Joi.string().trim().max(500).allow('', null).optional(),
 }).unknown(false);
 
 const stageSchema = Joi.object({
@@ -44,6 +47,12 @@ router.get('/summary', ctrl.getSummary);
 
 // GET /api/operator/jobs?status=pending|in_progress|completed
 router.get('/jobs', ctrl.getJobs);
+
+// GET /api/operator/orders -> daftar PO aktif untuk dropdown operator
+router.get('/orders', ctrl.listOrders);
+
+// GET /api/operator/qc -> riwayat inspeksi QC terbaru
+router.get('/qc', ctrl.listQcInspections);
 
 // GET /api/operator/deliveries
 router.get('/deliveries', ctrl.getDeliveries);

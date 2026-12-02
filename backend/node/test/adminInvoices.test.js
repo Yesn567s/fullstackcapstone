@@ -142,6 +142,7 @@ describe("Admin invoice API", () => {
         ],
         [],
       ])
+      .mockResolvedValueOnce([[], []])
       .mockResolvedValueOnce([{ insertId: 52 }, []])
       .mockResolvedValueOnce([{ affectedRows: 1 }, []]);
 
@@ -158,12 +159,35 @@ describe("Admin invoice API", () => {
     expect(response.status).toBe(201);
     expect(response.body.data).toMatchObject({
       invoice_id: 31,
+      payment_number: "PAY-20261124-0001",
       paid_amount: 100000,
       remaining_amount: 150000,
       status: "partially_paid",
     });
     expect(mockCommit).toHaveBeenCalledTimes(1);
     expect(mockRollback).not.toHaveBeenCalled();
+  });
+
+  test("auto-generates INV-YYYYMMDD-XXXX when invoice_number is omitted", async () => {
+    mockConnectionExecute
+      .mockResolvedValueOnce([[{ id: 7 }], []])
+      .mockResolvedValueOnce([[{ code: "INV-20261201-0004" }], []])
+      .mockResolvedValueOnce([[], []])
+      .mockResolvedValueOnce([{ insertId: 40 }, []]);
+
+    const response = await request(app)
+      .post("/api/admin/invoices")
+      .set("Cookie", adminCookie)
+      .send({
+        order_id: 7,
+        invoice_date: "2026-12-01",
+        due_date: "2027-03-01",
+        total_amount: 300000,
+      });
+
+    expect(response.status).toBe(201);
+    expect(response.body.data.invoice_number).toBe("INV-20261201-0005");
+    expect(mockCommit).toHaveBeenCalledTimes(1);
   });
 
   test("rejects payments that exceed the remaining invoice balance", async () => {

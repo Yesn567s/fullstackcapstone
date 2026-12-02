@@ -467,14 +467,6 @@ document.addEventListener("DOMContentLoaded", () => {
     const order = availableOrders.find(
       (item) => String(item.id) === createPO.value,
     );
-    const numberInput = document.getElementById("createNumber");
-    const suggestedNumber = order
-      ? `INV-${order.po_number || order.order_number || order.id}`.slice(0, 50)
-      : "";
-    if (!numberInput.value.trim() || numberInput.value === lastSuggestedInvoiceNumber) {
-      numberInput.value = suggestedNumber;
-      lastSuggestedInvoiceNumber = suggestedNumber;
-    }
     document.getElementById("createCustomer").value = order?.company_name || "";
     document.getElementById("createAmount").value = order
       ? Number(order.total_order_value) || ""
@@ -494,13 +486,12 @@ document.addEventListener("DOMContentLoaded", () => {
 
       const button = event.currentTarget;
       button.disabled = true;
+      const invNumVal = document.getElementById("createNumber").value.trim();
       try {
         const result = await request("/api/admin/invoices", {
           method: "POST",
           body: JSON.stringify({
-            invoice_number: document
-              .getElementById("createNumber")
-              .value.trim(),
+            ...(invNumVal ? { invoice_number: invNumVal } : {}),
             order_id: Number(createPO.value),
             total_amount: Number(document.getElementById("createAmount").value),
             invoice_date: createDate.value,

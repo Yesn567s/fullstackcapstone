@@ -46,8 +46,9 @@ router.post('/orders/:id/contract/sign', handleUpload(signatureUpload.single('si
 // DP
 router.post('/orders/:id/dp-payment', handleUpload(upload.single('payment_proof')), ctrl.submitDpPayment);
 
-// Tracking & Penerimaan
+// Tracking, Kunjungan Cek Lokasi & Penerimaan
 router.get('/orders/:id/tracking', ctrl.getTracking);
+router.post('/orders/:id/site-visit', ctrl.scheduleSiteVisit);
 router.patch('/deliveries/:id/confirm', ctrl.confirmDelivery);
 router.post('/orders/:id/accept-final', ctrl.acceptFinalOrder);
 

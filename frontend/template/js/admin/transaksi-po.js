@@ -344,14 +344,26 @@ document.addEventListener("DOMContentLoaded", () => {
             ${
               latestDp.verification_status === "pending"
                 ? `
-              <textarea id="adminDpRejectNotes" rows="2" placeholder="Catatan penolakan (wajib jika menolak DP)" style="width: 100%; padding: 0.45rem; border: 1px solid #cbd5e1; border-radius: 6px; margin: 0.5rem 0;"></textarea>
-              <div style="display: flex; gap: 0.65rem;">
+              <div style="display: flex; gap: 0.65rem; margin-top: 0.65rem;">
                 <button type="button" id="btnAdminVerifyDp" style="flex: 1; background: #059669; color: #fff; border: none; border-radius: 8px; padding: 0.6rem; font-weight: 700; cursor: pointer;">✓ Verifikasi DP (Siap Produksi)</button>
                 <button type="button" id="btnAdminRejectDp" style="flex: 1; background: #dc2626; color: #fff; border: none; border-radius: 8px; padding: 0.6rem; font-weight: 700; cursor: pointer;">✕ Tolak Bukti DP</button>
               </div>
             `
                 : ""
             }
+          </div>
+        `
+            : ""
+        }
+
+        ${
+          Array.isArray(order.site_visits) && order.site_visits.length
+            ? `
+          <div style="border: 1px solid #10b981; background: #ecfdf5; border-radius: 10px; padding: 1rem;">
+            <h3 style="margin: 0 0 0.5rem; font-size: 0.92rem; color: #065f46;">Jadwal Kunjungan Cek Barang Customer</h3>
+            <ul style="margin: 0; padding-left: 1.15rem; font-size: 0.84rem; color: #064e3b;">
+              ${order.site_visits.map((sv) => `<li>${esc(sv.status_description)} <small style="color:#047857;">(${formatDate(sv.updated_at)})</small></li>`).join("")}
+            </ul>
           </div>
         `
             : ""
@@ -443,30 +455,35 @@ document.addEventListener("DOMContentLoaded", () => {
 
       document
         .getElementById("btnAdminRejectDp")
-        ?.addEventListener("click", async () => {
-          const rejectionNotes =
-            document.getElementById("adminDpRejectNotes")?.value.trim() || "";
-          if (!rejectionNotes) {
-            notify("Harap isi alasan penolakan DP terlebih dahulu.");
+        ?.addEventListener("click", () => {
+          if (typeof window.openRejectionModal !== "function") {
+            notify("Modal penolakan tidak tersedia.");
             return;
           }
-          try {
-            const res = await request(
-              `/api/admin/orders/${order.id}/verify-dp`,
-              {
-                method: "PATCH",
-                body: JSON.stringify({
-                  action: "reject",
-                  rejection_notes: rejectionNotes,
-                }),
-              },
-            );
-            notify(res.message || "Bukti DP ditolak.");
-            closeModal();
-            await loadOrders();
-          } catch (err) {
-            notify(err.message);
-          }
+          window.openRejectionModal({
+            title: "Tolak Bukti Pembayaran DP",
+            subtitle: `Masukkan alasan penolakan bukti transfer DP untuk PO ${order.order_number}.`,
+            quickReasons: [
+              "Nominal transfer tidak sesuai",
+              "Bukti transfer buram/tidak terbaca",
+              "Rekening tujuan salah",
+            ],
+            onConfirm: async (rejectionNotes) => {
+              const res = await request(
+                `/api/admin/orders/${order.id}/verify-dp`,
+                {
+                  method: "PATCH",
+                  body: JSON.stringify({
+                    action: "reject",
+                    rejection_notes: rejectionNotes,
+                  }),
+                },
+              );
+              notify(res.message || "Bukti DP ditolak.");
+              closeModal();
+              await loadOrders();
+            },
+          });
         });
 
       modal.style.display = "flex";

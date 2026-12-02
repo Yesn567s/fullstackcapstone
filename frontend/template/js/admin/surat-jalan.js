@@ -15,6 +15,11 @@ document.addEventListener("DOMContentLoaded", () => {
   const itemSelect = document.getElementById("sjItem");
   const quantityInput = document.getElementById("sjQty");
   const saveButton = document.getElementById("sjSave");
+  const paymentBanner = document.getElementById("sjPaymentBanner");
+
+  function formatRupiah(val) {
+    return `Rp ${Math.round(Number(val || 0)).toLocaleString("id-ID")}`;
+  }
 
   let deliveries = [];
   let deliveriesLoaded = false;
@@ -304,10 +309,12 @@ document.addEventListener("DOMContentLoaded", () => {
     orderSelect.innerHTML =
       '<option value="">Pilih PO</option>' +
       orders
-        .map(
-          (order) =>
-            `<option value="${Number(order.id)}">${escapeHtml(order.po_number)} — ${escapeHtml(order.company_name)}</option>`,
-        )
+        .map((order) => {
+          const badgeText = order.is_paid_off
+            ? "[LUNAS]"
+            : `[BELUM LUNAS — Sisa ${formatRupiah(order.remaining_balance)}]`;
+          return `<option value="${Number(order.id)}">${escapeHtml(order.po_number)} — ${escapeHtml(order.company_name)} ${badgeText}</option>`;
+        })
         .join("");
     if (orders.length === 0) {
       orderSelect.options[0].textContent = "Tidak ada PO siap kirim";
@@ -333,13 +340,9 @@ document.addEventListener("DOMContentLoaded", () => {
     customerInput.value = "";
     itemSelect.innerHTML = '<option value="">Pilih item PO</option>';
     saveButton.disabled = true;
+    if (paymentBanner) paymentBanner.style.display = "none";
 
-    const sjNumberInput = document.getElementById("sjNumber");
     if (!orderSelect.value) {
-      if (sjNumberInput.value === lastSuggestedSjNumber) {
-        sjNumberInput.value = "";
-        lastSuggestedSjNumber = "";
-      }
       updateQuantityLimit();
       return;
     }
@@ -348,17 +351,6 @@ document.addEventListener("DOMContentLoaded", () => {
       selectedOrder = await request(
         `/api/admin/deliveries/orders/${encodeURIComponent(orderSelect.value)}`,
       );
-      const suggestedNumber = `SJ-${selectedOrder.po_number || selectedOrder.order_number || selectedOrder.id}`.slice(
-        0,
-        50,
-      );
-      if (
-        !sjNumberInput.value.trim() ||
-        sjNumberInput.value === lastSuggestedSjNumber
-      ) {
-        sjNumberInput.value = suggestedNumber;
-        lastSuggestedSjNumber = suggestedNumber;
-      }
       customerInput.value = selectedOrder.company_name;
       itemSelect.innerHTML =
         '<option value="">Pilih item PO</option>' +
@@ -372,7 +364,24 @@ document.addEventListener("DOMContentLoaded", () => {
         itemSelect.value = String(selectedOrder.items[0].id);
       }
       updateQuantityLimit();
-      saveButton.disabled = selectedOrder.items.length === 0;
+
+      const isPaidOff = Boolean(selectedOrder.is_paid_off);
+      if (paymentBanner) {
+        paymentBanner.style.display = "block";
+        if (isPaidOff) {
+          paymentBanner.style.background = "#ecfdf5";
+          paymentBanner.style.color = "#065f46";
+          paymentBanner.style.border = "1px solid #10b981";
+          paymentBanner.textContent = "Status Pembayaran: LUNAS — Surat Jalan siap diterbitkan.";
+        } else {
+          paymentBanner.style.background = "#fef2f2";
+          paymentBanner.style.color = "#991b1b";
+          paymentBanner.style.border = "1px solid #ef4444";
+          paymentBanner.textContent = `BELUM LUNAS (Sisa tagihan: ${formatRupiah(selectedOrder.remaining_balance)}). Surat Jalan tidak dapat diterbitkan sebelum PO dilunasi oleh Customer.`;
+        }
+      }
+
+      saveButton.disabled = !isPaidOff || selectedOrder.items.length === 0;
     } catch (error) {
       notify(error.message || "Detail PO tidak dapat dimuat.");
     }
@@ -422,9 +431,10 @@ document.addEventListener("DOMContentLoaded", () => {
     event.preventDefault();
     if (!form.reportValidity() || !selectedOrder) return;
 
+    const sjNumVal = document.getElementById("sjNumber").value.trim();
     const payload = {
       order_id: Number(selectedOrder.id),
-      delivery_note_number: document.getElementById("sjNumber").value.trim(),
+      ...(sjNumVal ? { delivery_note_number: sjNumVal } : {}),
       delivery_date: document.getElementById("sjDate").value,
       truck_plate_number: document.getElementById("sjVehicle").value.trim(),
       driver_name: document.getElementById("sjDriver").value.trim(),

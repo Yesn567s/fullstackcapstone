@@ -307,6 +307,7 @@ CREATE TABLE cutting_jobs (
     waste_rate_percent DECIMAL(5,2),
     status ENUM('pending', 'in_progress', 'completed') DEFAULT 'pending',
     operator_id INT NULL,
+    started_at TIMESTAMP NULL AFTER operator_id,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     finished_at TIMESTAMP NULL,
     FOREIGN KEY (order_id) REFERENCES orders(id),

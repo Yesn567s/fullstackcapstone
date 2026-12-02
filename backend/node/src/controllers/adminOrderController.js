@@ -151,6 +151,16 @@ async function getOrderDetail(req, res) {
       "SELECT * FROM dp_payments WHERE order_id = ? ORDER BY id DESC",
       [orderId],
     );
+    const [trackingLogs] = await db.execute(
+      `SELECT id, stage, affected_quantity, status_description, updated_at
+       FROM po_tracking_logs
+       WHERE order_id = ?
+       ORDER BY updated_at DESC, id DESC`,
+      [orderId],
+    );
+    const siteVisits = (trackingLogs || []).filter((log) =>
+      String(log.status_description || "").startsWith("[Site Visit]"),
+    );
 
     return res.json({
       success: true,
@@ -161,6 +171,8 @@ async function getOrderDetail(req, res) {
         negotiations,
         contract: contract || null,
         dp_payments: dpPayments,
+        tracking_logs: trackingLogs || [],
+        site_visits: siteVisits,
       },
     });
   } catch (error) {

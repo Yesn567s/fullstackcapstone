@@ -1,6 +1,5 @@
-const crypto = require("crypto");
-
 const db = require("../config/db");
+const { generateSequentialCode } = require("../utils/codeGenerator");
 
 async function listInvoices(req, res) {
   try {
@@ -16,7 +15,10 @@ async function listInvoices(req, res) {
               o.order_number, o.po_number, o.top_days, c.company_name,
               (SELECT COUNT(*) FROM invoice_payments ip
                WHERE ip.invoice_id = i.id
-                 AND ip.verification_status = 'verified') AS payment_count
+                 AND ip.verification_status = 'verified') AS payment_count,
+              (SELECT COUNT(*) FROM invoice_payments ip
+               WHERE ip.invoice_id = i.id
+                 AND ip.verification_status = 'pending') AS pending_payment_count
        FROM invoices i
        JOIN orders o ON o.id = i.order_id
        JOIN customers c ON c.id = o.customer_id
@@ -94,7 +96,7 @@ async function listAvailableOrders(req, res) {
 async function createInvoice(req, res) {
   const {
     order_id: orderId,
-    invoice_number: invoiceNumber,
+    invoice_number: requestedInvoiceNumber,
     invoice_date: invoiceDate,
     due_date: dueDate,
     total_amount: totalAmount,
@@ -119,6 +121,16 @@ async function createInvoice(req, res) {
         message: "PO yang dipilih tidak ditemukan.",
       });
     }
+
+    const invoiceNumber =
+      requestedInvoiceNumber && String(requestedInvoiceNumber).trim()
+        ? String(requestedInvoiceNumber).trim()
+        : await generateSequentialCode(connection, {
+            table: "invoices",
+            column: "invoice_number",
+            prefix: "INV",
+            date: invoiceDate,
+          });
 
     const [[existingInvoice]] = await connection.execute(
       `SELECT id FROM invoices
@@ -249,7 +261,12 @@ async function recordPayment(req, res) {
       });
     }
 
-    const paymentNumber = `PAY-${Date.now()}-${crypto.randomBytes(4).toString("hex")}`;
+    const paymentNumber = await generateSequentialCode(connection, {
+      table: "invoice_payments",
+      column: "payment_number",
+      prefix: "PAY",
+      date: paymentDate,
+    });
     const newPaidAmount = Number(invoice.paid_amount) + amountPaid;
     const nextStatus =
       newPaidAmount >= Number(invoice.total_amount) ? "paid" : "partially_paid";
@@ -306,9 +323,118 @@ async function recordPayment(req, res) {
   }
 }
 
+async function listInvoicePayments(req, res) {
+  const invoiceId = Number(req.params.id);
+  if (!Number.isInteger(invoiceId) || invoiceId < 1) {
+    return res.status(422).json({ success: false, message: "ID invoice tidak valid." });
+  }
+  try {
+    const [rows] = await db.execute(
+      `SELECT ip.id, ip.invoice_id, ip.payment_number, ip.payment_date,
+              ip.amount_paid, ip.payment_method, ip.payment_proof_url,
+              ip.verification_status, ip.notes, ip.created_at
+       FROM invoice_payments ip
+       WHERE ip.invoice_id = ?
+       ORDER BY ip.id DESC`,
+      [invoiceId],
+    );
+    return res.json({ success: true, data: rows });
+  } catch (error) {
+    console.error("List invoice payments error:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Riwayat pembayaran invoice tidak dapat dimuat.",
+    });
+  }
+}
+
+async function verifyInvoicePayment(req, res) {
+  const paymentId = Number(req.params.paymentId);
+  if (!Number.isInteger(paymentId) || paymentId < 1) {
+    return res.status(422).json({ success: false, message: "ID pembayaran tidak valid." });
+  }
+  const { action, rejection_notes: rejectionNotes } = req.body;
+  let connection;
+  let transactionStarted = false;
+
+  try {
+    connection = await db.getConnection();
+    await connection.beginTransaction();
+    transactionStarted = true;
+
+    const [[payment]] = await connection.execute(
+      `SELECT ip.id, ip.invoice_id, ip.amount_paid, ip.verification_status,
+              i.total_amount, i.paid_amount
+       FROM invoice_payments ip
+       JOIN invoices i ON i.id = ip.invoice_id
+       WHERE ip.id = ?
+       FOR UPDATE`,
+      [paymentId],
+    );
+    if (!payment) {
+      await connection.rollback();
+      transactionStarted = false;
+      return res.status(404).json({ success: false, message: "Data pembayaran tidak ditemukan." });
+    }
+    if (payment.verification_status !== "pending") {
+      await connection.rollback();
+      transactionStarted = false;
+      return res.status(409).json({
+        success: false,
+        message: "Pembayaran ini sudah diverifikasi sebelumnya.",
+      });
+    }
+
+    if (action === "verify") {
+      const nextPaid = Number(payment.paid_amount) + Number(payment.amount_paid);
+      const nextStatus = nextPaid >= Number(payment.total_amount) ? "paid" : "partially_paid";
+      await connection.execute(
+        `UPDATE invoice_payments
+         SET verification_status = 'verified', verified_by = ?
+         WHERE id = ?`,
+        [req.admin.id || null, paymentId],
+      );
+      await connection.execute(
+        "UPDATE invoices SET paid_amount = ?, status = ? WHERE id = ?",
+        [nextPaid, nextStatus, payment.invoice_id],
+      );
+    } else {
+      await connection.execute(
+        `UPDATE invoice_payments
+         SET verification_status = 'rejected', verified_by = ?, notes = ?
+         WHERE id = ?`,
+        [req.admin.id || null, rejectionNotes, paymentId],
+      );
+    }
+
+    await connection.commit();
+    transactionStarted = false;
+    return res.json({
+      success: true,
+      message:
+        action === "verify"
+          ? "Bukti pelunasan berhasil diverifikasi."
+          : "Bukti pelunasan ditolak. Customer diminta mengunggah ulang.",
+    });
+  } catch (error) {
+    if (transactionStarted && connection) {
+      try { await connection.rollback(); } catch (e) { console.error("Verify payment rollback error:", e); }
+    }
+    console.error("Verify invoice payment error:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Verifikasi pembayaran gagal diproses.",
+    });
+  } finally {
+    if (connection) connection.release();
+  }
+}
+
 module.exports = {
   createInvoice,
   listAvailableOrders,
+  listInvoicePayments,
   listInvoices,
   recordPayment,
+  verifyInvoicePayment,
 };

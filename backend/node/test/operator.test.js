@@ -106,8 +106,8 @@ describe("Operator API", () => {
 
       expect(response.status).toBe(200);
       expect(mockConnectionExecute).toHaveBeenCalledWith(
-        "UPDATE cutting_jobs SET status = ?, operator_id = ? WHERE id = ?",
-        ["in_progress", 5, 3],
+        "UPDATE cutting_jobs SET status = ?, operator_id = ?, started_at = COALESCE(?, NOW()) WHERE id = ?",
+        ["in_progress", 5, null, 3],
       );
       expect(mockConnectionExecute).toHaveBeenCalledWith(
         expect.stringContaining("START_CUTTING"),
@@ -157,8 +157,8 @@ describe("Operator API", () => {
 
       expect(response.status).toBe(200);
       expect(mockConnectionExecute).toHaveBeenCalledWith(
-        "UPDATE cutting_jobs SET status = ?, finished_at = NOW() WHERE id = ?",
-        ["completed", 3],
+        "UPDATE cutting_jobs SET status = ?, finished_at = COALESCE(?, NOW()) WHERE id = ?",
+        ["completed", null, 3],
       );
       expect(mockConnectionExecute).toHaveBeenCalledWith(
         expect.stringContaining("FINISH_CUTTING"),
@@ -199,6 +199,82 @@ describe("Operator API", () => {
       expect(response.status).toBe(404);
       expect(mockRollback).toHaveBeenCalledTimes(1);
     });
+
+    test("rejects completion when finished_at is earlier than started_at", async () => {
+      mockConnectionExecute.mockImplementation((query) => {
+        if (query.includes("FROM cutting_jobs WHERE id = ? FOR UPDATE")) {
+          return Promise.resolve([
+            [
+              {
+                id: 3,
+                order_id: 10,
+                status: "in_progress",
+                operator_id: 5,
+                job_number: "CJ-001",
+                started_at: "2026-12-01T10:00:00.000Z",
+              },
+            ],
+            [],
+          ]);
+        }
+        return Promise.resolve([[], []]);
+      });
+
+      const response = await request(app)
+        .patch("/api/operator/jobs/3/status")
+        .set("Cookie", operatorCookie)
+        .send({
+          status: "completed",
+          finished_at: "2026-12-01T09:00:00.000Z",
+        });
+
+      expect(response.status).toBe(422);
+      expect(response.body.message).toMatch(/lebih awal/i);
+      expect(mockRollback).toHaveBeenCalledTimes(1);
+    });
+
+    test("logs duration summary when completing a job with started_at", async () => {
+      mockConnectionExecute.mockImplementation((query) => {
+        if (query.includes("FROM cutting_jobs WHERE id = ? FOR UPDATE")) {
+          return Promise.resolve([
+            [
+              {
+                id: 3,
+                order_id: 10,
+                status: "in_progress",
+                operator_id: 5,
+                job_number: "CJ-001",
+                started_at: "2026-12-01T10:00:00.000Z",
+              },
+            ],
+            [],
+          ]);
+        }
+        if (query.includes("SELECT status FROM orders")) {
+          return Promise.resolve([[{ status: "in_production" }], []]);
+        }
+        return Promise.resolve([[{ insertId: 1 }], []]);
+      });
+
+      const response = await request(app)
+        .patch("/api/operator/jobs/3/status")
+        .set("Cookie", operatorCookie)
+        .send({
+          status: "completed",
+          finished_at: "2026-12-01T11:30:00.000Z",
+        });
+
+      expect(response.status).toBe(200);
+      expect(mockConnectionExecute).toHaveBeenCalledWith(
+        expect.stringContaining("INSERT INTO po_tracking_logs"),
+        expect.arrayContaining([
+          10,
+          expect.stringContaining("Durasi pengerjaan: 1 jam 30 menit"),
+          5,
+        ]),
+      );
+      expect(mockCommit).toHaveBeenCalledTimes(1);
+    });
   });
 
   describe("PATCH /api/operator/jobs/bulk-status", () => {
@@ -227,12 +303,12 @@ describe("Operator API", () => {
       expect(response.status).toBe(200);
       expect(response.body.data).toEqual({ updatedCount: 2, status: "in_progress" });
       expect(mockConnectionExecute).toHaveBeenCalledWith(
-        "UPDATE cutting_jobs SET status = ?, operator_id = ? WHERE id = ?",
-        ["in_progress", 5, 3],
+        "UPDATE cutting_jobs SET status = ?, operator_id = ?, started_at = COALESCE(?, NOW()) WHERE id = ?",
+        ["in_progress", 5, null, 3],
       );
       expect(mockConnectionExecute).toHaveBeenCalledWith(
-        "UPDATE cutting_jobs SET status = ?, operator_id = ? WHERE id = ?",
-        ["in_progress", 5, 4],
+        "UPDATE cutting_jobs SET status = ?, operator_id = ?, started_at = COALESCE(?, NOW()) WHERE id = ?",
+        ["in_progress", 5, null, 4],
       );
       expect(mockConnectionExecute).toHaveBeenCalledWith(
         "UPDATE orders SET status = 'in_production' WHERE id = ?",
@@ -266,12 +342,12 @@ describe("Operator API", () => {
       expect(response.status).toBe(200);
       expect(response.body.data).toEqual({ updatedCount: 2, status: "completed" });
       expect(mockConnectionExecute).toHaveBeenCalledWith(
-        "UPDATE cutting_jobs SET status = ?, finished_at = NOW() WHERE id = ?",
-        ["completed", 3],
+        "UPDATE cutting_jobs SET status = ?, finished_at = COALESCE(?, NOW()) WHERE id = ?",
+        ["completed", null, 3],
       );
       expect(mockConnectionExecute).toHaveBeenCalledWith(
-        "UPDATE cutting_jobs SET status = ?, finished_at = NOW() WHERE id = ?",
-        ["completed", 4],
+        "UPDATE cutting_jobs SET status = ?, finished_at = COALESCE(?, NOW()) WHERE id = ?",
+        ["completed", null, 4],
       );
       expect(mockCommit).toHaveBeenCalledTimes(1);
     });

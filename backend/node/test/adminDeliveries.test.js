@@ -90,7 +90,11 @@ describe("Admin delivery API", () => {
   test("creates a partial shipment and updates order status transactionally", async () => {
     mockConnectionExecute
       .mockResolvedValueOnce([
-        [{ id: 7, order_number: "PO-TEST-007", status: "in_production" }],
+        [{ id: 7, order_number: "PO-TEST-007", status: "in_production", total_order_value: "1000000.00" }],
+        [],
+      ])
+      .mockResolvedValueOnce([
+        [{ verified_dp: "300000.00", verified_invoice_paid: "700000.00", invoice_status: "paid" }],
         [],
       ])
       .mockResolvedValueOnce([[{ id: 19, overall_status: "passed" }], []])
@@ -123,7 +127,7 @@ describe("Admin delivery API", () => {
       received_status: false,
       order_status: "partially_shipped",
     });
-    expect(mockConnectionExecute.mock.calls[5][1]).toEqual([
+    expect(mockConnectionExecute.mock.calls[6][1]).toEqual([
       "partially_shipped",
       7,
     ]);
@@ -136,7 +140,11 @@ describe("Admin delivery API", () => {
   test("marks an order completed when its final remaining quantity ships", async () => {
     mockConnectionExecute
       .mockResolvedValueOnce([
-        [{ id: 7, order_number: "PO-TEST-007", status: "partially_shipped" }],
+        [{ id: 7, order_number: "PO-TEST-007", status: "partially_shipped", total_order_value: "500000.00" }],
+        [],
+      ])
+      .mockResolvedValueOnce([
+        [{ verified_dp: "500000.00", verified_invoice_paid: "0.00", invoice_status: "paid" }],
         [],
       ])
       .mockResolvedValueOnce([[{ id: 19, overall_status: "passed" }], []])
@@ -163,15 +171,19 @@ describe("Admin delivery API", () => {
 
     expect(response.status).toBe(201);
     expect(response.body.data.order_status).toBe("completed");
-    expect(mockConnectionExecute).toHaveBeenCalledTimes(8);
-    expect(mockConnectionExecute.mock.calls[5][1]).toEqual(["completed", 7]);
+    expect(mockConnectionExecute).toHaveBeenCalledTimes(9);
+    expect(mockConnectionExecute.mock.calls[6][1]).toEqual(["completed", 7]);
     expect(mockCommit).toHaveBeenCalledTimes(1);
   });
 
   test("rejects shipments that exceed the remaining order quantity", async () => {
     mockConnectionExecute
       .mockResolvedValueOnce([
-        [{ id: 7, order_number: "PO-TEST-007", status: "in_production" }],
+        [{ id: 7, order_number: "PO-TEST-007", status: "in_production", total_order_value: "100000.00" }],
+        [],
+      ])
+      .mockResolvedValueOnce([
+        [{ verified_dp: "100000.00", verified_invoice_paid: "0.00", invoice_status: "paid" }],
         [],
       ])
       .mockResolvedValueOnce([[{ id: 19, overall_status: "passed" }], []])
@@ -193,7 +205,7 @@ describe("Admin delivery API", () => {
 
     expect(response.status).toBe(409);
     expect(response.body.success).toBe(false);
-    expect(mockConnectionExecute).toHaveBeenCalledTimes(3);
+    expect(mockConnectionExecute).toHaveBeenCalledTimes(4);
     expect(mockRollback).toHaveBeenCalledTimes(1);
     expect(mockCommit).not.toHaveBeenCalled();
   });
@@ -201,7 +213,11 @@ describe("Admin delivery API", () => {
   test("does not create a delivery when the latest QC inspection failed", async () => {
     mockConnectionExecute
       .mockResolvedValueOnce([
-        [{ id: 7, order_number: "PO-TEST-007", status: "in_production" }],
+        [{ id: 7, order_number: "PO-TEST-007", status: "in_production", total_order_value: "100000.00" }],
+        [],
+      ])
+      .mockResolvedValueOnce([
+        [{ verified_dp: "100000.00", verified_invoice_paid: "0.00", invoice_status: "paid" }],
         [],
       ])
       .mockResolvedValueOnce([[{ id: 19, overall_status: "rejected" }], []]);
@@ -219,7 +235,67 @@ describe("Admin delivery API", () => {
 
     expect(response.status).toBe(409);
     expect(response.body.message).toMatch(/QC lulus/i);
-    expect(mockConnectionExecute).toHaveBeenCalledTimes(2);
+    expect(mockConnectionExecute).toHaveBeenCalledTimes(3);
     expect(mockRollback).toHaveBeenCalledTimes(1);
+  });
+
+  test("rejects delivery creation with 422 when PO has remaining unpaid balance", async () => {
+    mockConnectionExecute
+      .mockResolvedValueOnce([
+        [{ id: 7, order_number: "PO-TEST-007", status: "in_production", total_order_value: "1000000.00" }],
+        [],
+      ])
+      .mockResolvedValueOnce([
+        [{ verified_dp: "300000.00", verified_invoice_paid: "0.00", invoice_status: "unpaid" }],
+        [],
+      ]);
+
+    const response = await request(app)
+      .post("/api/admin/deliveries")
+      .set("Cookie", adminCookie)
+      .send({
+        order_id: 7,
+        delivery_date: "2026-12-01",
+        truck_plate_number: "D 1234 TEST",
+        items: [{ order_item_id: 70, quantity_shipped: 1 }],
+      });
+
+    expect(response.status).toBe(422);
+    expect(response.body.message).toMatch(/sebelum pembayaran PO lunas/i);
+    expect(response.body.data.remaining_balance).toBe(700000);
+    expect(mockRollback).toHaveBeenCalledTimes(1);
+  });
+
+  test("auto-generates SJ-YYYYMMDD-XXXX when delivery_note_number is omitted", async () => {
+    mockConnectionExecute
+      .mockResolvedValueOnce([
+        [{ id: 7, order_number: "PO-TEST-007", status: "in_production", total_order_value: "500000.00" }],
+        [],
+      ])
+      .mockResolvedValueOnce([
+        [{ verified_dp: "500000.00", verified_invoice_paid: "0.00", invoice_status: "paid" }],
+        [],
+      ])
+      .mockResolvedValueOnce([[{ id: 19, overall_status: "passed" }], []])
+      .mockResolvedValueOnce([[{ id: 70, quantity: 5, shipped_quantity: 0 }], []])
+      .mockResolvedValueOnce([[{ code: "SJ-20261201-0002" }], []])
+      .mockResolvedValueOnce([{ insertId: 91 }, []])
+      .mockResolvedValueOnce([{ affectedRows: 1 }, []])
+      .mockResolvedValueOnce([{ affectedRows: 1 }, []])
+      .mockResolvedValueOnce([{ affectedRows: 1 }, []]);
+
+    const response = await request(app)
+      .post("/api/admin/deliveries")
+      .set("Cookie", adminCookie)
+      .send({
+        order_id: 7,
+        delivery_date: "2026-12-01",
+        truck_plate_number: "D 1234 TEST",
+        items: [{ order_item_id: 70, quantity_shipped: 2 }],
+      });
+
+    expect(response.status).toBe(201);
+    expect(response.body.data.delivery_note_number).toBe("SJ-20261201-0003");
+    expect(mockCommit).toHaveBeenCalledTimes(1);
   });
 });
