@@ -20,6 +20,7 @@ document.addEventListener("DOMContentLoaded", () => {
   let deliveriesLoaded = false;
   let orders = [];
   let selectedOrder = null;
+  let lastSuggestedSjNumber = "";
   let status = "all";
 
   const statusOptions = [
@@ -324,9 +325,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }
     const remaining = Number(selectedItem.remaining_quantity);
     quantityInput.max = String(remaining);
-    quantityInput.value = String(
-      Math.min(Number(quantityInput.value) || 1, remaining),
-    );
+    quantityInput.value = String(remaining);
   }
 
   async function loadSelectedOrder() {
@@ -335,12 +334,31 @@ document.addEventListener("DOMContentLoaded", () => {
     itemSelect.innerHTML = '<option value="">Pilih item PO</option>';
     saveButton.disabled = true;
 
-    if (!orderSelect.value) return;
+    const sjNumberInput = document.getElementById("sjNumber");
+    if (!orderSelect.value) {
+      if (sjNumberInput.value === lastSuggestedSjNumber) {
+        sjNumberInput.value = "";
+        lastSuggestedSjNumber = "";
+      }
+      updateQuantityLimit();
+      return;
+    }
 
     try {
       selectedOrder = await request(
         `/api/admin/deliveries/orders/${encodeURIComponent(orderSelect.value)}`,
       );
+      const suggestedNumber = `SJ-${selectedOrder.po_number || selectedOrder.order_number || selectedOrder.id}`.slice(
+        0,
+        50,
+      );
+      if (
+        !sjNumberInput.value.trim() ||
+        sjNumberInput.value === lastSuggestedSjNumber
+      ) {
+        sjNumberInput.value = suggestedNumber;
+        lastSuggestedSjNumber = suggestedNumber;
+      }
       customerInput.value = selectedOrder.company_name;
       itemSelect.innerHTML =
         '<option value="">Pilih item PO</option>' +
@@ -350,6 +368,10 @@ document.addEventListener("DOMContentLoaded", () => {
               `<option value="${Number(item.id)}" data-remaining="${Number(item.remaining_quantity)}">${escapeHtml(item.drawer_type_code)} — sisa ${Number(item.remaining_quantity)}</option>`,
           )
           .join("");
+      if (selectedOrder.items.length > 0) {
+        itemSelect.value = String(selectedOrder.items[0].id);
+      }
+      updateQuantityLimit();
       saveButton.disabled = selectedOrder.items.length === 0;
     } catch (error) {
       notify(error.message || "Detail PO tidak dapat dimuat.");
@@ -438,6 +460,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   document.getElementById("btnCreateSJ").addEventListener("click", async () => {
     form.reset();
+    lastSuggestedSjNumber = "";
     customerInput.value = "";
     selectedOrder = null;
     itemSelect.innerHTML = '<option value="">Pilih item PO</option>';

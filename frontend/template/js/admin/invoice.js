@@ -32,6 +32,7 @@ document.addEventListener("DOMContentLoaded", () => {
   let availableOrders = [];
   let selectedFilter = "all";
   let activeInvoice = null;
+  let lastSuggestedInvoiceNumber = "";
 
   function notify(message) {
     if (typeof window.showToast === "function") {
@@ -440,6 +441,7 @@ document.addEventListener("DOMContentLoaded", () => {
     .getElementById("btnCreateInvoice")
     .addEventListener("click", async () => {
       createInvoiceForm.reset();
+      lastSuggestedInvoiceNumber = "";
       document.getElementById("createInvoiceSave").disabled = false;
       createDate.value = toInputDate();
       createTerm.value = "90";
@@ -465,6 +467,14 @@ document.addEventListener("DOMContentLoaded", () => {
     const order = availableOrders.find(
       (item) => String(item.id) === createPO.value,
     );
+    const numberInput = document.getElementById("createNumber");
+    const suggestedNumber = order
+      ? `INV-${order.po_number || order.order_number || order.id}`.slice(0, 50)
+      : "";
+    if (!numberInput.value.trim() || numberInput.value === lastSuggestedInvoiceNumber) {
+      numberInput.value = suggestedNumber;
+      lastSuggestedInvoiceNumber = suggestedNumber;
+    }
     document.getElementById("createCustomer").value = order?.company_name || "";
     document.getElementById("createAmount").value = order
       ? Number(order.total_order_value) || ""

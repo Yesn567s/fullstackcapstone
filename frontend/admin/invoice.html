@@ -174,14 +174,14 @@
       <div class="invoice-form-card">
         <div class="invoice-form-header"><h2 id="createInvoiceTitle">Buat Invoice Baru</h2><button class="invoice-form-close" id="createInvoiceClose" type="button" aria-label="Tutup">&times;</button></div>
         <form class="invoice-form" id="createInvoiceForm">
-          <label>No. Invoice<input id="createNumber" name="invoice_number" maxlength="50" required /></label>
+          <label>No. Invoice<input id="createNumber" name="invoice_number" maxlength="50" placeholder="INV-2026-001" required /></label>
           <label>No. Purchase Order
             <select id="createPO" name="order_id" required>
               <option value="">Pilih PO</option>
             </select>
           </label>
-          <label>Nama Customer<input id="createCustomer" name="customer" readonly required /></label>
-          <label>Total Tagihan (Rp)<input id="createAmount" name="total_amount" type="number" min="0.01" step="0.01" required /></label>
+          <label>Nama Customer<input id="createCustomer" name="customer" placeholder="Terisi dari PO" required /></label>
+          <label>Total Tagihan (Rp)<input id="createAmount" name="total_amount" type="number" min="0.01" step="0.01" placeholder="Terisi dari PO" required /></label>
           <label>Tanggal Invoice<input id="createDate" name="invoice_date" type="date" required /></label>
           <label>Jatuh Tempo<input id="createDue" name="due_date" type="date" required /></label>
           <label>Termin Pembayaran
