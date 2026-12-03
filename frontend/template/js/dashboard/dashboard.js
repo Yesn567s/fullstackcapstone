@@ -127,15 +127,33 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   });
 
-  // Period Selector Dropdown
-  const periodItems = periodMenu?.querySelectorAll(".dropdown-item") || [];
+  // Period Selector (Pemilihan Periode via Date Range Picker)
+  const periodItems = [];
   const periodData = {};
-  let selectedPeriodKey =
-    periodMenu?.querySelector(".dropdown-item.active")?.dataset.period ||
-    "this-month";
+  let selectedPeriodKey = "custom";
   let dashboardRequestId = 0;
 
+  const toLocalDateStr = (date) => {
+    const y = date.getFullYear();
+    const m = String(date.getMonth() + 1).padStart(2, "0");
+    const d = String(date.getDate()).padStart(2, "0");
+    return `${y}-${m}-${d}`;
+  };
+  const todayStr = toLocalDateStr(new Date());
+
+  // State default: Hari Ini Saja (belum ada rentang kustom yang di-apply).
+  let customRangeState = { start: todayStr, end: todayStr, isCustomApplied: false };
+
   function getPeriodLabel(periodKey) {
+    if (periodKey === "custom" && customRangeState.start && customRangeState.end) {
+      if (customRangeState.start === customRangeState.end) {
+        return customRangeState.start === todayStr
+          ? `Hari Ini (${todayStr})`
+          : `Tanggal ${customRangeState.start}`;
+      }
+      return `${customRangeState.start} s/d ${customRangeState.end}`;
+    }
+
     const now = new Date();
     const monthName = (date) =>
       new Intl.DateTimeFormat("id-ID", {
@@ -143,7 +161,6 @@ document.addEventListener("DOMContentLoaded", () => {
         year: "numeric",
       }).format(date);
     const month = now.getMonth();
-
     if (periodKey === "this-month") return `Bulan Ini (${monthName(now)})`;
     if (periodKey === "last-month") {
       return `Bulan Lalu (${monthName(new Date(now.getFullYear(), month - 1, 1))})`;
@@ -154,13 +171,26 @@ document.addEventListener("DOMContentLoaded", () => {
       const quarterEnd = new Date(now.getFullYear(), quarter * 3 + 2, 1);
       return `Kuartal ${quarter + 1} (${monthName(quarterStart)} - ${monthName(quarterEnd)})`;
     }
-    return `Tahun Berjalan (${now.getFullYear()})`;
+    if (periodKey === "this-year") return `Tahun Berjalan (${now.getFullYear()})`;
+    return `Pemilihan Periode (${customRangeState.start} s/d ${customRangeState.end})`;
+  }
+
+  // Nama file PDF dinamis & bersih dari karakter ilegal.
+  function getReportPdfFilename() {
+    const { start, end } = customRangeState;
+    let name;
+    if (start === end) {
+      name =
+        start === todayStr
+          ? `Laporan-Dashboard-Admin_Hari-Ini_${todayStr}`
+          : `Laporan-Dashboard-Admin_${start}`;
+    } else {
+      name = `Laporan-Dashboard-Admin_${start}_sd_${end}`;
+    }
+    return `${name.replace(/[^A-Za-z0-9._-]+/g, "-")}.pdf`;
   }
 
   function updatePeriodLabels() {
-    periodItems.forEach((item) => {
-      item.textContent = getPeriodLabel(item.dataset.period);
-    });
     if (currentPeriodLabel) {
       currentPeriodLabel.textContent = `Periode: ${getPeriodLabel(selectedPeriodKey)}`;
     }
@@ -377,8 +407,12 @@ document.addEventListener("DOMContentLoaded", () => {
     );
 
     try {
-      const response = await fetch(
-        `${apiBase}/api/admin/dashboard?period=${encodeURIComponent(periodKey)}`,
+      const params = new URLSearchParams({ period: periodKey });
+      if (periodKey === "custom" && customRangeState.start && customRangeState.end) {
+        params.set("start_date", customRangeState.start);
+        params.set("end_date", customRangeState.end);
+      }      const response = await fetch(
+        `${apiBase}/api/admin/dashboard?${params.toString()}`,
         {
           credentials: "include",
           headers: { Accept: "application/json" },
@@ -552,7 +586,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     drawText(48, 552, "CV. SUMBER ARTHA", 10, "F2", colors.amber);
     drawText(48, 526, "LAPORAN ANALITIK DASHBOARD", 20, "F2", colors.navy);
-    drawText(48, 505, `Periode: ${periodKey}`, 10, "F1", colors.muted);
+    drawText(48, 505, `Periode Laporan: ${periodKey}`, 10, "F1", colors.muted);
     drawText(
       48,
       490,
@@ -769,7 +803,7 @@ document.addEventListener("DOMContentLoaded", () => {
     drawText(
       48,
       490,
-      `Periode dashboard: ${periodKey}`,
+      `Periode Laporan: ${periodKey}`,
       9,
       "F1",
       colors.muted,
@@ -1056,6 +1090,21 @@ document.addEventListener("DOMContentLoaded", () => {
 
   if (btnPrintReport) {
     btnPrintReport.addEventListener("click", async () => {
+      // PDF selalu pakai rentang yang sudah di-apply, bukan isi input yang belum diterapkan.
+      const appliedStart = customRangeState.start;
+      const appliedEnd = customRangeState.end;
+      const appliedStartInput = document.getElementById("customStartDate")?.value || "";
+      const appliedEndInput = document.getElementById("customEndDate")?.value || "";
+      if (
+        appliedStartInput &&
+        appliedEndInput &&
+        (appliedStartInput !== appliedStart || appliedEndInput !== appliedEnd)
+      ) {
+        showToast(
+          "Perubahan tanggal belum diterapkan — laporan menggunakan periode yang sedang aktif di layar. Klik 'Terapkan Periode' untuk memakai tanggal baru.",
+        );
+      }
+
       const reportData = periodData[selectedPeriodKey];
       if (!reportData) {
         showToast("Data laporan untuk periode ini tidak tersedia.");
@@ -1068,12 +1117,8 @@ document.addEventListener("DOMContentLoaded", () => {
       );
       const downloadUrl = URL.createObjectURL(reportFile);
       const downloadLink = document.createElement("a");
-      const periodSlug = normalizePdfText(getPeriodLabel(selectedPeriodKey))
-        .toLowerCase()
-        .replace(/[^a-z0-9]+/g, "-")
-        .replace(/^-|-$/g, "");
       downloadLink.href = downloadUrl;
-      downloadLink.download = `laporan-dashboard-${periodSlug}.pdf`;
+      downloadLink.download = getReportPdfFilename();
       document.body.appendChild(downloadLink);
       downloadLink.click();
       downloadLink.remove();
@@ -1088,21 +1133,55 @@ document.addEventListener("DOMContentLoaded", () => {
       periodMenu.classList.toggle("hidden");
     });
 
-    periodItems.forEach((item) => {
-      item.addEventListener("click", () => {
-        periodItems.forEach((i) => i.classList.remove("active"));
-        item.classList.add("active");
-        selectedPeriodKey = item.dataset.period;
-        updatePeriodLabels();
-        periodMenu.classList.add("hidden");
-        loadDashboardData(selectedPeriodKey);
-      });
-    });
-
     document.addEventListener("click", (e) => {
       if (!periodMenu.contains(e.target) && e.target !== btnPeriodDropdown) {
         periodMenu.classList.add("hidden");
       }
+    });
+
+    // Pemilihan Periode (Date Range Picker)
+    const btnApplyRange = document.getElementById("btnApplyCustomRange");
+    const btnTodayRange = document.getElementById("btnTodayRange");
+    const customStart = document.getElementById("customStartDate");
+    const customEnd = document.getElementById("customEndDate");
+
+    // Isi default kedua input dengan hari ini (state default "Hari Ini Saja").
+    if (customStart && !customStart.value) customStart.value = todayStr;
+    if (customEnd && !customEnd.value) customEnd.value = todayStr;
+
+    // Klik di dalam panel periode tidak menutup dropdown
+    document
+      .getElementById("customRangePanel")
+      ?.addEventListener("click", (e) => e.stopPropagation());
+
+    function applyPeriod(startVal, endVal) {
+      customRangeState = { start: startVal, end: endVal, isCustomApplied: true };
+      selectedPeriodKey = "custom";
+      if (customStart) customStart.value = startVal;
+      if (customEnd) customEnd.value = endVal;
+      updatePeriodLabels();
+      periodMenu.classList.add("hidden");
+      loadDashboardData(selectedPeriodKey);
+    }
+
+    btnApplyRange?.addEventListener("click", () => {
+      const startVal = customStart?.value || "";
+      const endVal = customEnd?.value || "";
+      if (!startVal || !endVal) {
+        showToast("Pilih tanggal mulai dan tanggal selesai terlebih dahulu.");
+        return;
+      }
+      if (startVal > endVal) {
+        showToast("Tanggal mulai tidak boleh setelah tanggal selesai.");
+        return;
+      }
+      applyPeriod(startVal, endVal);
+    });
+
+    // Reset 1 klik kembali ke Hari Ini.
+    btnTodayRange?.addEventListener("click", () => {
+      applyPeriod(todayStr, todayStr);
+      showToast(`Periode direset ke Hari Ini (${todayStr}).`);
     });
   }
 

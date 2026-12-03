@@ -381,7 +381,6 @@
             <div class="period-control-row">
               <div class="period-select-wrapper">
                 <button
-                  aria-haspopup="true"
                   class="btn-period-select"
                   id="btnPeriodDropdown"
                   type="button"
@@ -414,35 +413,37 @@
                     <polyline points="6 9 12 15 18 9"></polyline>
                   </svg>
                 </button>
-                <div class="period-dropdown-menu hidden" id="periodMenu">
-                  <button
-                    class="dropdown-item active"
-                    data-period="this-month"
-                    type="button"
-                  >
-                    Bulan Ini
-                  </button>
-                  <button
-                    class="dropdown-item"
-                    data-period="last-month"
-                    type="button"
-                  >
-                    Bulan Lalu
-                  </button>
-                  <button
-                    class="dropdown-item"
-                    data-period="this-quarter"
-                    type="button"
-                  >
-                    Kuartal Berjalan
-                  </button>
-                  <button
-                    class="dropdown-item"
-                    data-period="this-year"
-                    type="button"
-                  >
-                    Tahun Berjalan
-                  </button>
+                <div
+                  class="period-dropdown-menu hidden"
+                  id="periodMenu"
+                >
+                  <div class="custom-range-panel" id="customRangePanel">
+                    <span class="custom-range-title">Pemilihan Periode</span>
+                    <label class="custom-range-field">
+                      <span>Tanggal Mulai</span>
+                      <input type="date" id="customStartDate" />
+                    </label>
+                    <label class="custom-range-field">
+                      <span>Tanggal Selesai</span>
+                      <input type="date" id="customEndDate" />
+                    </label>
+                    <div class="custom-range-actions">
+                      <button
+                        class="dropdown-item btn-apply-range"
+                        id="btnApplyCustomRange"
+                        type="button"
+                      >
+                        Terapkan Periode
+                      </button>
+                      <button
+                        class="dropdown-item btn-today-range"
+                        id="btnTodayRange"
+                        type="button"
+                      >
+                        Hari Ini
+                      </button>
+                    </div>
+                  </div>
                 </div>
               </div>
               <button class="btn-print-report" id="btnPrintReport" type="button">

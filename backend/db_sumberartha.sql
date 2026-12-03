@@ -6,7 +6,6 @@ USE db_sumber_artha_v3;
 -- ============================================================================
 
 -- 1. Tabel Pengguna (Admin, Operator, Customer)
---    (Digabung dengan migrasi email_verified & 20261119_add_phone_verified.sql)
 CREATE TABLE users (
     id INT AUTO_INCREMENT PRIMARY KEY,
     username VARCHAR(50) NOT NULL UNIQUE,
@@ -22,7 +21,6 @@ CREATE TABLE users (
 );
 
 -- 1a. Data Pegawai untuk akun Admin dan Operator
---     (Digabung dari migrations/20261121_create_pegawai.sql)
 CREATE TABLE pegawai (
     id INT AUTO_INCREMENT PRIMARY KEY,
     user_id INT NOT NULL UNIQUE,
@@ -307,7 +305,7 @@ CREATE TABLE cutting_jobs (
     waste_rate_percent DECIMAL(5,2),
     status ENUM('pending', 'in_progress', 'completed') DEFAULT 'pending',
     operator_id INT NULL,
-    started_at TIMESTAMP NULL AFTER operator_id,
+    started_at TIMESTAMP NULL,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     finished_at TIMESTAMP NULL,
     FOREIGN KEY (order_id) REFERENCES orders(id),
@@ -502,7 +500,7 @@ WHERE NOT EXISTS (
     SELECT 1 FROM legal_contracts WHERE version = 'v1.0-2026'
 );
 
--- AKUN DUMMY UNTUK PENGUJIAN (password tersimpan dalam format bcrypt)
+-- AKUN DUMMY UNTUK PENGUJIAN (password: 123456)
 INSERT INTO users (
     username,
     password_hash,
@@ -514,10 +512,11 @@ INSERT INTO users (
     phone_verified
 )
 VALUES
-    ('demo_admin', '$2b$12$sn8YSXGibvTp2oLQAzL2Iu1TH.sDuKJhSnEXY1PsufCiiD3WV7TQ.', 'Demo Admin', 'admin@example.com', '080000000001', 'admin', TRUE, TRUE),
-    ('demo_operator', '$2b$12$SNqP73fqA.9QehzWK7fEBeBlV19BFyGZPflMse6qWcKIeOCiDxcoa', 'Demo Operator', 'operator@example.com', '080000000002', 'operator', TRUE, TRUE),
-    ('demo_customer', '$2b$12$fkD43JrnLSXmMYrWIfsCje9uaZUSY/CC5wPfophuXCjYL0FtGZUYW', 'Demo Customer', 'customer@example.com', '080000000003', 'customer', TRUE, TRUE)
+    ('demo_admin', '$2a$12$zeGetFjqpatlJSNmVNnYwOTEl/jSzQkUcDTij0JdIHqep8RomgbQi', 'Demo Admin', 'admin@example.com', '080000000001', 'admin', TRUE, TRUE),
+    ('demo_operator', '$2a$12$zeGetFjqpatlJSNmVNnYwOTEl/jSzQkUcDTij0JdIHqep8RomgbQi', 'Demo Operator', 'operator@example.com', '080000000002', 'operator', TRUE, TRUE),
+    ('demo_customer', '$2a$12$zeGetFjqpatlJSNmVNnYwOTEl/jSzQkUcDTij0JdIHqep8RomgbQi', 'Demo Customer', 'customer@example.com', '080000000003', 'customer', TRUE, TRUE)
 ON DUPLICATE KEY UPDATE
+    password_hash = VALUES(password_hash),
     email_verified = VALUES(email_verified),
     phone_verified = VALUES(phone_verified);
 

@@ -5,7 +5,10 @@ const VALID_PERIODS = new Set([
   "last-month",
   "this-quarter",
   "this-year",
+  "custom",
 ]);
+
+const DATE_ONLY_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 function formatDate(date) {
   const year = date.getFullYear();
@@ -52,7 +55,35 @@ async function getDashboard(req, res) {
     });
   }
 
-  const { start, end } = getPeriodRange(period);
+  let { start, end } = getPeriodRange(period);
+
+  // Rentang kustom (Date Range Picker): start_date & end_date mengoverride periode preset.
+  if (period === "custom") {
+    const startDate = String(req.query.start_date || "");
+    const endDate = String(req.query.end_date || "");
+    if (!DATE_ONLY_RE.test(startDate) || !DATE_ONLY_RE.test(endDate)) {
+      return res.status(422).json({
+        success: false,
+        message: "start_date dan end_date wajib format YYYY-MM-DD.",
+      });
+    }
+    // end_date inklusif -> geser ke awal hari berikutnya (range query eksklusif).
+    const startObj = new Date(`${startDate}T00:00:00`);
+    const endObj = new Date(`${endDate}T00:00:00`);
+    if (
+      Number.isNaN(startObj.getTime()) ||
+      Number.isNaN(endObj.getTime()) ||
+      startObj > endObj
+    ) {
+      return res.status(422).json({
+        success: false,
+        message: "Rentang tanggal kustom tidak valid.",
+      });
+    }
+    endObj.setDate(endObj.getDate() + 1);
+    start = formatDate(startObj);
+    end = formatDate(endObj);
+  }
   const now = new Date();
   const trendStart = formatDate(
     new Date(now.getFullYear(), now.getMonth() - 5, 1),

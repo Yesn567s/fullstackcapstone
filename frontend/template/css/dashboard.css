@@ -461,6 +461,86 @@ body.view-admin-dashboard .page-wrapper {
   font-weight: 700;
 }
 
+/* Custom Date Range Picker panel */
+.dropdown-divider {
+  height: 1px;
+  background: #E2E8F0;
+  margin: 0.35rem 0;
+}
+
+.custom-range-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.5rem 1rem 0.75rem;
+}
+
+.custom-range-title {
+  font-size: 0.68rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: #64748B;
+}
+
+.custom-range-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  font-size: 0.72rem;
+  color: #475569;
+}
+
+.custom-range-field input[type="date"] {
+  border: 1px solid #CBD5E1;
+  border-radius: 6px;
+  padding: 0.4rem 0.5rem;
+  font-size: 0.78rem;
+  color: #0F172A;
+  font-family: inherit;
+}
+
+.custom-range-field input[type="date"]:focus {
+  outline: 2px solid #F59E0B;
+  outline-offset: 1px;
+}
+
+.btn-apply-range {
+  background: #0F172A;
+  color: #fff !important;
+  border-radius: 6px;
+  text-align: center !important;
+  font-weight: 700;
+  margin-top: 0.25rem;
+}
+
+.btn-apply-range:hover {
+  background: #1E293B !important;
+}
+
+.custom-range-actions {
+  display: flex;
+  gap: 0.5rem;
+  margin-top: 0.25rem;
+}
+
+.btn-apply-range {
+  flex: 1;
+}
+
+.btn-today-range {
+  flex: 1;
+  background: #F1F5F9;
+  color: #334155 !important;
+  border-radius: 6px;
+  text-align: center !important;
+  font-weight: 700;
+}
+
+.btn-today-range:hover {
+  background: #E2E8F0 !important;
+}
+
 /* ==========================================================================
    Row 1: KPI Cards Grid (4 Columns)
    ========================================================================== */
