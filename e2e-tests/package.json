@@ -1,0 +1,14 @@
+{
+  "name": "sumber-artha-e2e-runner",
+  "version": "1.0.0",
+  "description": "Playwright E2E test runner with automatic screenshot capture and Excel test-report export for CV. Sumber Artha",
+  "main": "run-tests.js",
+  "scripts": {
+    "install-browsers": "npx playwright install chromium",
+    "test": "node run-tests.js"
+  },
+  "dependencies": {
+    "exceljs": "^4.4.0",
+    "playwright": "^1.52.0"
+  }
+}

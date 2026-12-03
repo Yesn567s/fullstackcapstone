@@ -20,8 +20,8 @@
 
       @media print {
         @page {
-          size: landscape;
-          margin: 16mm;
+          size: portrait;
+          margin: 12mm;
         }
 
         body > *:not(#invoicePrintReport) {
@@ -31,37 +31,178 @@
         #invoicePrintReport,
         #invoicePrintReport[hidden] {
           display: block !important;
-          color: #111827;
+          color: #4b5563;
           font-family: Arial, sans-serif;
+          font-size: 10pt;
         }
 
-        #invoicePrintReport h1 {
-          margin-bottom: 4px;
+        #invoicePrintReport .invoice-paper {
+          margin: 0 auto;
+          max-width: 190mm;
         }
 
-        #invoicePrintReport .print-report-header {
-          align-items: flex-start;
+        #invoicePrintReport .invoice-print-banner {
+          align-items: center;
+          background: linear-gradient(110deg, #073b75, #1261a6);
+          box-sizing: border-box;
+          color: #fff;
           display: flex;
           justify-content: space-between;
-          min-height: 64px;
-          border-bottom: 1px solid #d1d5db;
-          margin-bottom: 16px;
+          min-height: 42mm;
+          overflow: hidden;
+          padding: 10mm 8mm;
+          position: relative;
         }
 
-        #invoicePrintReport .print-report-header img {
-          height: 64px;
-          object-fit: contain;
-          width: 64px;
+        #invoicePrintReport .invoice-print-banner::after {
+          background: #fff;
+          border-radius: 50% 50% 0 0 / 38% 38% 0 0;
+          bottom: -19mm;
+          content: "";
+          height: 24mm;
+          left: -5%;
+          position: absolute;
+          width: 110%;
         }
 
-        #invoicePrintReport .report-date {
-          color: #4b5563;
-          margin-top: 0;
+        #invoicePrintReport .invoice-print-banner h1 {
+          color: #fff;
+          font-size: 28pt;
+          letter-spacing: 1px;
+          margin: 0;
         }
 
-        #invoicePrintReport table.report-summary {
-          margin: 16px 0;
-          width: auto;
+        #invoicePrintReport .invoice-print-number {
+          font-size: 13pt;
+          font-weight: 700;
+          margin: 0;
+        }
+
+        #invoicePrintReport .invoice-parties {
+          display: flex;
+          justify-content: space-between;
+          gap: 12mm;
+          margin: 5mm 2mm 7mm;
+        }
+
+        #invoicePrintReport .invoice-party {
+          min-width: 0;
+        }
+
+        #invoicePrintReport .invoice-party.from {
+          text-align: right;
+        }
+
+        #invoicePrintReport .invoice-party h2,
+        #invoicePrintReport .invoice-note h2,
+        #invoicePrintReport .invoice-payment h2 {
+          color: #555;
+          font-size: 13pt;
+          margin: 0 0 2mm;
+        }
+
+        #invoicePrintReport .invoice-party p {
+          line-height: 1.5;
+          margin: 0;
+          overflow-wrap: anywhere;
+        }
+
+        #invoicePrintReport .invoice-meta {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 5mm 12mm;
+          margin: 0 2mm 8mm;
+        }
+
+        #invoicePrintReport .invoice-meta p {
+          margin: 0;
+        }
+
+        #invoicePrintReport table {
+          border-collapse: collapse;
+          font-size: 9pt;
+          width: 100%;
+        }
+
+        #invoicePrintReport th,
+        #invoicePrintReport td {
+          border: 1px solid #aeb8c2;
+          padding: 2.2mm 2.5mm;
+          text-align: left;
+          vertical-align: top;
+        }
+
+        #invoicePrintReport th {
+          background: #104c89 !important;
+          color: #fff !important;
+          font-weight: 500;
+          print-color-adjust: exact;
+        }
+
+        #invoicePrintReport .invoice-items th:not(:first-child),
+        #invoicePrintReport .invoice-items td:not(:first-child) {
+          text-align: center;
+        }
+
+        #invoicePrintReport .invoice-items td:first-child {
+          width: 48%;
+        }
+
+        #invoicePrintReport .invoice-items .item-dimensions {
+          color: #64748b;
+          display: block;
+          font-size: 8pt;
+          margin-top: 1mm;
+        }
+
+        #invoicePrintReport .invoice-items tfoot td {
+          background: #104c89 !important;
+          color: #fff !important;
+          border-color: #104c89;
+          font-size: 10pt;
+          font-weight: 700;
+          print-color-adjust: exact;
+        }
+
+        #invoicePrintReport .invoice-items tfoot td.invoice-payment-status.paid {
+          background: #15803d !important;
+          border-color: #15803d;
+        }
+
+        #invoicePrintReport .invoice-items tfoot td.invoice-payment-status.unpaid {
+          background: #b91c1c !important;
+          border-color: #b91c1c;
+        }
+
+        #invoicePrintReport .invoice-note {
+          margin: 4mm 0 8mm;
+          min-height: 22mm;
+        }
+
+        #invoicePrintReport .invoice-note p {
+          border-bottom: 1px solid #9ca3af;
+          margin: 0;
+          min-height: 7mm;
+          padding-top: 1mm;
+        }
+
+        #invoicePrintReport .invoice-footer {
+          align-items: center;
+          display: flex;
+          justify-content: space-between;
+          gap: 8mm;
+          margin-top: 8mm;
+        }
+
+        #invoicePrintReport .invoice-payment p {
+          margin: 1mm 0;
+        }
+
+        #invoicePrintReport .invoice-thanks {
+          color: #102a43;
+          font-size: 22pt;
+          margin: 0;
+          text-align: right;
         }
 
         #invoicePrintReport thead {
@@ -70,24 +211,6 @@
 
         #invoicePrintReport tr {
           break-inside: avoid;
-        }
-
-        #invoicePrintReport table {
-          border-collapse: collapse;
-          font-size: 0.85rem;
-          width: 100%;
-        }
-
-        #invoicePrintReport th,
-        #invoicePrintReport td {
-          border: 1px solid #d1d5db;
-          padding: 8px;
-          text-align: left;
-        }
-
-        #invoicePrintReport th {
-          background: #f3f4f6 !important;
-          print-color-adjust: exact;
         }
       }
     </style>
@@ -112,7 +235,23 @@
             <div><h1>Manajemen Invoice / Billing</h1><p>Pantau piutang, termin pembayaran, dan jatuh tempo TOP 90 hari</p></div>
             <div class="invoice-actions">
               <input class="invoice-search" id="invoiceSearch" type="search" placeholder="Cari invoice / customer..." />
-              <button class="po-add-button" id="btnPrintInvoice" type="button">Cetak Laporan</button>
+              <button aria-controls="invoiceFilterMenu" aria-expanded="false" class="po-add-button" id="btnPrintInvoice" type="button">Filter</button>
+              <div class="invoice-filter-menu" hidden id="invoiceFilterMenu">
+                <label>Status
+                  <select id="invoiceFilterStatus">
+                    <option value="all">Semua Status</option>
+                    <option value="paid">Lunas</option>
+                    <option value="unpaid">Belum Lunas</option>
+                    <option value="partially_paid">Sebagian</option>
+                  </select>
+                </label>
+                <label>Tanggal Invoice
+                  <select id="invoiceFilterDateOrder">
+                    <option value="desc">Terbaru (DESC)</option>
+                    <option value="asc">Terlama (ASC)</option>
+                  </select>
+                </label>
+              </div>
               <button class="po-add-button" id="btnCreateInvoice" type="button"><span>+</span> Buat Invoice</button>
             </div>
           </header>

@@ -4,6 +4,10 @@ document.addEventListener("DOMContentLoaded", () => {
   const tableBody = document.getElementById("sjTableBody");
   const searchInput = document.getElementById("sjSearch");
   const statusFilter = document.getElementById("sjStatusFilter");
+  const reportButton = document.getElementById("btnPrintSJ");
+  const reportMenu = document.getElementById("sjReportMenu");
+  const reportCustomer = document.getElementById("sjReportCustomer");
+  const printCustomerButton = document.getElementById("btnPrintCustomerSJ");
   const totalCount = document.getElementById("sjTotal");
   const inTransitCount = document.getElementById("sjInTransit");
   const receivedCount = document.getElementById("sjReceived");
@@ -97,6 +101,18 @@ document.addEventListener("DOMContentLoaded", () => {
 
   function renderDeliveries() {
     updateSummary();
+    const customers = [...new Set(
+      deliveries.map((delivery) => delivery.company_name).filter(Boolean),
+    )].sort((customerA, customerB) => customerA.localeCompare(customerB, "id"));
+    reportCustomer.innerHTML =
+      '<option value="">Pilih customer</option>' +
+      customers
+        .map(
+          (customer) =>
+            `<option value="${escapeHtml(customer)}">${escapeHtml(customer)}</option>`,
+        )
+        .join("");
+
     if (deliveries.length === 0) {
       tableBody.innerHTML =
         '<tr><td colspan="7">Belum ada surat jalan.</td></tr>';
@@ -116,7 +132,10 @@ document.addEventListener("DOMContentLoaded", () => {
             <td>${formatDate(delivery.delivery_date)}</td>
             <td>${Number(delivery.quantity_shipped) || 0} pcs</td>
             <td><span class="sj-status ${statusValue}">${statusLabel}</span></td>
-            <td><button class="po-detail-button sj-detail" data-id="${Number(delivery.id)}" type="button">Detail</button></td>
+            <td>
+              <button class="po-detail-button sj-detail" data-id="${Number(delivery.id)}" type="button">Detail</button>
+              <button class="po-detail-button sj-print" data-id="${Number(delivery.id)}" type="button">Cetak</button>
+            </td>
           </tr>
         `;
       })
@@ -139,6 +158,11 @@ document.addEventListener("DOMContentLoaded", () => {
     for (const button of tableBody.querySelectorAll(".sj-detail")) {
       button.addEventListener("click", () => showDetails(button.dataset.id));
     }
+    for (const button of tableBody.querySelectorAll(".sj-print")) {
+      button.addEventListener("click", () =>
+        printReport({ deliveryId: button.dataset.id }),
+      );
+    }
     applyFilters();
   }
 
@@ -156,16 +180,25 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   }
 
-  async function printReport() {
+  async function printReport({ customerName = "", deliveryId = "" } = {}) {
     if (!deliveriesLoaded) {
       notify("Data surat jalan belum tersedia untuk dicetak.");
+      return;
+    }
+
+    const selectedDeliveries = deliveries.filter((delivery) => {
+      if (deliveryId) return Number(delivery.id) === Number(deliveryId);
+      return !customerName || delivery.company_name === customerName;
+    });
+    if (selectedDeliveries.length === 0) {
+      notify("Tidak ada surat jalan untuk dicetak.");
       return;
     }
 
     let deliveryDetails;
     try {
       deliveryDetails = await Promise.all(
-        deliveries.map((delivery) =>
+        selectedDeliveries.map((delivery) =>
           request(`/api/admin/deliveries/${encodeURIComponent(delivery.id)}`),
         ),
       );
@@ -261,25 +294,37 @@ document.addEventListener("DOMContentLoaded", () => {
       : '<tr><td colspan="6">Belum ada surat jalan.</td></tr>';
 
     const report = document.getElementById("sjPrintReport");
+    const isSingleDelivery = Boolean(deliveryId);
+    const reportTitle = isSingleDelivery ? "Surat Jalan" : "Laporan Surat Jalan";
+    const reportSubtitle = customerName
+      ? `Rekap seluruh surat jalan untuk ${escapeHtml(customerName)}`
+      : isSingleDelivery
+        ? `Surat Jalan ${escapeHtml(deliveryDetails[0].delivery_note_number)}`
+        : "Rekap pengiriman dan penerimaan barang";
+    const reportSummary = isSingleDelivery
+      ? ""
+      : `
+        <table class="sj-report-summary">
+          <tbody>
+            <tr>
+              <td><span class="summary-label">Total Surat Jalan</span><strong class="summary-value">${deliveryDetails.length}</strong></td>
+              <td><span class="summary-label">Dalam Pengiriman</span><strong class="summary-value">${inTransit}</strong></td>
+              <td><span class="summary-label">Selesai Diterima</span><strong class="summary-value">${received}</strong></td>
+            </tr>
+          </tbody>
+        </table>
+      `;
     report.innerHTML = `
       <div class="print-report-header">
         <div>
           <p class="report-company">CV. SUMBER ARTHA</p>
-          <h1>Laporan Surat Jalan</h1>
-          <p class="report-subtitle">Rekap pengiriman dan penerimaan barang</p>
+          <h1>${reportTitle}</h1>
+          <p class="report-subtitle">${reportSubtitle}</p>
         </div>
         <img src="../../assets/favicon.ico" alt="CV. Sumber Artha" />
       </div>
       <p class="sj-report-date">Dicetak ${new Date().toLocaleDateString("id-ID")}</p>
-      <table class="sj-report-summary">
-        <tbody>
-          <tr>
-            <td><span class="summary-label">Total Surat Jalan</span><strong class="summary-value">${deliveryDetails.length}</strong></td>
-            <td><span class="summary-label">Dalam Pengiriman</span><strong class="summary-value">${inTransit}</strong></td>
-            <td><span class="summary-label">Selesai Diterima</span><strong class="summary-value">${received}</strong></td>
-          </tr>
-        </tbody>
-      </table>
+      ${reportSummary}
       <h2>Daftar Surat Jalan</h2>
       <table class="delivery-report-table">
         <thead>
@@ -485,7 +530,27 @@ document.addEventListener("DOMContentLoaded", () => {
       notify(error.message || "PO siap kirim tidak dapat dimuat.");
     }
   });
-  document.getElementById("btnPrintSJ").addEventListener("click", printReport);
+  reportButton.addEventListener("click", () => {
+    reportMenu.hidden = !reportMenu.hidden;
+    reportButton.setAttribute("aria-expanded", String(!reportMenu.hidden));
+    if (!reportMenu.hidden) reportCustomer.focus();
+  });
+  printCustomerButton.addEventListener("click", async () => {
+    if (!reportCustomer.value) {
+      reportCustomer.focus();
+      notify("Pilih customer untuk mencetak laporan.");
+      return;
+    }
+    reportMenu.hidden = true;
+    reportButton.setAttribute("aria-expanded", "false");
+    await printReport({ customerName: reportCustomer.value });
+  });
+  document.addEventListener("click", (event) => {
+    if (!reportMenu.contains(event.target) && !reportButton.contains(event.target)) {
+      reportMenu.hidden = true;
+      reportButton.setAttribute("aria-expanded", "false");
+    }
+  });
 
   document.getElementById("sjModalClose").addEventListener("click", () => {
     createModal.classList.add("hidden");

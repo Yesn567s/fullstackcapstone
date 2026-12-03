@@ -362,9 +362,24 @@
                 type="search"
                 placeholder="Cari nomor SJ / customer..."
               />
-              <button class="po-add-button" id="btnPrintSJ" type="button">
+              <button
+                aria-controls="sjReportMenu"
+                aria-expanded="false"
+                class="po-add-button"
+                id="btnPrintSJ"
+                type="button"
+              >
                 Cetak Laporan
               </button>
+              <div class="sj-report-menu" hidden id="sjReportMenu">
+                <label for="sjReportCustomer">Customer</label>
+                <select id="sjReportCustomer">
+                  <option value="">Pilih customer</option>
+                </select>
+                <button class="po-add-button" id="btnPrintCustomerSJ" type="button">
+                  Cetak
+                </button>
+              </div>
               <button class="po-add-button" id="btnCreateSJ" type="button">
                 <span>+</span> Buat Surat Jalan
               </button>

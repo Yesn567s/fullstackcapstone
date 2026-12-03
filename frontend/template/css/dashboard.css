@@ -1167,10 +1167,55 @@ body.view-admin-dashboard .page-wrapper {
   font-size: 0.52rem;
 }
 
+.po-detail-button.sj-print {
+  background: #dc2626;
+  color: #fff;
+}
+
 .sj-header-actions {
+  position: relative;
   display: flex;
   gap: 0.5rem;
   align-items: center;
+}
+
+.sj-report-menu {
+  position: absolute;
+  z-index: 5;
+  top: calc(100% + 0.5rem);
+  right: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  max-width: calc(100vw - 2rem);
+  padding: 0.75rem;
+  border: 1px solid #dde2e8;
+  border-radius: 6px;
+  background: #fff;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.16);
+}
+
+.sj-report-menu[hidden] {
+  display: none;
+}
+
+.sj-report-menu label {
+  color: #334155;
+  font-size: 0.68rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.sj-report-menu select {
+  min-width: 180px;
+  flex: 1;
+  height: 32px;
+  border: 1px solid #dde2e8;
+  border-radius: 4px;
+  padding: 0 0.5rem;
+  color: #334155;
+  background: #fff;
 }
 
 .sj-search {
@@ -1343,9 +1388,48 @@ body.view-admin-dashboard .page-wrapper {
 }
 
 .invoice-actions {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 0.5rem;
+}
+
+.invoice-filter-menu {
+  position: absolute;
+  z-index: 5;
+  top: calc(100% + 0.5rem);
+  right: 0;
+  display: grid;
+  gap: 0.65rem;
+  min-width: 190px;
+  padding: 0.75rem;
+  border: 1px solid #dde2e8;
+  border-radius: 6px;
+  background: #fff;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.16);
+}
+
+.invoice-filter-menu[hidden] {
+  display: none;
+}
+
+.invoice-filter-menu label {
+  display: grid;
+  gap: 0.3rem;
+  color: #334155;
+  font-size: 0.68rem;
+  font-weight: 600;
+}
+
+.invoice-filter-menu select {
+  box-sizing: border-box;
+  width: 100%;
+  height: 32px;
+  border: 1px solid #dde2e8;
+  border-radius: 4px;
+  padding: 0 0.5rem;
+  color: #334155;
+  background: #fff;
 }
 
 .invoice-search {
@@ -1394,6 +1478,11 @@ body.view-admin-dashboard .page-wrapper {
   color: #334155;
   font-size: 0.52rem;
   cursor: pointer;
+}
+
+.invoice-action-button.invoice-print {
+  background: #dc2626;
+  color: #fff;
 }
 
 .invoice-action-button.primary {

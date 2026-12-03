@@ -13,15 +13,18 @@ document.addEventListener("DOMContentLoaded", () => {
   const createTerm = document.getElementById("createTerm");
   const paymentDate = document.getElementById("paymentDate");
   const statusFilter = document.getElementById("invoiceStatusFilter");
+  const filterButton = document.getElementById("btnPrintInvoice");
+  const filterMenu = document.getElementById("invoiceFilterMenu");
+  const reportStatusFilter = document.getElementById("invoiceFilterStatus");
+  const dateOrderFilter = document.getElementById("invoiceFilterDateOrder");
   const statusOptions = [
     { value: "all", label: "Semua Status" },
-    { value: "unpaid", label: "Belum Bayar" },
-    { value: "partially_paid", label: "Sebagian" },
     { value: "paid", label: "Lunas" },
-    { value: "overdue", label: "Jatuh Tempo" },
+    { value: "unpaid", label: "Belum Lunas" },
+    { value: "partially_paid", label: "Sebagian" },
   ];
   const statusDetails = {
-    unpaid: { label: "Belum Bayar", className: "pending" },
+    unpaid: { label: "Belum Lunas", className: "pending" },
     partially_paid: { label: "Sebagian", className: "partial" },
     paid: { label: "Lunas", className: "" },
     overdue: { label: "Jatuh Tempo", className: "overdue" },
@@ -31,6 +34,7 @@ document.addEventListener("DOMContentLoaded", () => {
   let invoicesLoaded = false;
   let availableOrders = [];
   let selectedFilter = "all";
+  let dateOrder = "desc";
   let activeInvoice = null;
   let lastSuggestedInvoiceNumber = "";
 
@@ -95,6 +99,20 @@ document.addEventListener("DOMContentLoaded", () => {
 
   function statusLabel(status) {
     return statusDetails[status]?.label || status;
+  }
+
+  function paymentCategory(invoice) {
+    const total = Number(invoice.total_amount) || 0;
+    const paid = Number(invoice.paid_amount) || 0;
+    if (invoice.status === "paid" || paid >= total) return "paid";
+    return paid > 0 ? "partially_paid" : "unpaid";
+  }
+
+  function invoiceDateKey(invoice) {
+    const value = invoice.invoice_date;
+    return value instanceof Date
+      ? value.toISOString().slice(0, 10)
+      : String(value || "").slice(0, 10);
   }
 
   function addCell(row, value) {
@@ -194,7 +212,7 @@ document.addEventListener("DOMContentLoaded", () => {
       .toLocaleLowerCase("id");
     const filteredInvoices = invoices.filter((invoice) => {
       const matchesStatus =
-        selectedFilter === "all" || invoice.status === selectedFilter;
+        selectedFilter === "all" || paymentCategory(invoice) === selectedFilter;
       const searchableText = [
         invoice.invoice_number,
         invoice.order_number,
@@ -204,6 +222,13 @@ document.addEventListener("DOMContentLoaded", () => {
         .join(" ")
         .toLocaleLowerCase("id");
       return matchesStatus && searchableText.includes(searchTerm);
+    }).sort((invoiceA, invoiceB) => {
+      const dateComparison = invoiceDateKey(invoiceA).localeCompare(
+        invoiceDateKey(invoiceB),
+      );
+      const idComparison = Number(invoiceA.id) - Number(invoiceB.id);
+      const direction = dateOrder === "asc" ? 1 : -1;
+      return direction * (dateComparison || idComparison);
     });
 
     if (!filteredInvoices.length) {
@@ -237,6 +262,12 @@ document.addEventListener("DOMContentLoaded", () => {
           showInvoiceDetails(invoice),
         ),
       );
+      actionsCell.append(" ");
+      actionsCell.appendChild(
+        makeButton("Cetak", "invoice-action-button invoice-print", () =>
+          printInvoice(invoice),
+        ),
+      );
       if (invoice.status !== "paid") {
         actionsCell.append(" ");
         actionsCell.appendChild(
@@ -256,135 +287,148 @@ document.addEventListener("DOMContentLoaded", () => {
     renderInvoices();
   }
 
-  async function printInvoiceReport() {
+  async function printInvoice(invoice) {
     if (!invoicesLoaded) {
       notify("Data invoice belum tersedia untuk dicetak.");
       return;
     }
 
-    const totalAmount = invoices.reduce(
-      (sum, invoice) => sum + (Number(invoice.total_amount) || 0),
-      0,
-    );
-    const remainingAmount = invoices.reduce(
-      (sum, invoice) => sum + (Number(invoice.remaining_amount) || 0),
-      0,
-    );
-    const paidInvoicePaymentCount = invoices.reduce(
-      (sum, invoice) =>
-        sum +
-        (invoice.status === "paid" ? Number(invoice.payment_count) || 0 : 0),
-      0,
-    );
+    let order;
+    try {
+      const result = await request(
+        `/api/admin/orders/${encodeURIComponent(invoice.order_id)}`,
+      );
+      order = result.data;
+    } catch (error) {
+      notify(`Detail PO untuk invoice tidak dapat dimuat: ${error.message}`);
+      return;
+    }
+
     const report = document.getElementById("invoicePrintReport");
     report.replaceChildren();
 
-    const header = document.createElement("div");
-    header.className = "print-report-header";
-    const title = document.createElement("h1");
-    title.textContent = "Laporan Invoice";
-    const logo = document.createElement("img");
-    logo.src = "../../assets/favicon.ico";
-    logo.alt = "CV. Sumber Artha";
-    header.append(title, logo);
-    report.appendChild(header);
-    const date = document.createElement("p");
-    date.className = "report-date";
-    date.textContent = `Dicetak ${new Date().toLocaleDateString("id-ID")}`;
-    report.appendChild(date);
+    const addText = (parent, tag, className, value) => {
+      const element = document.createElement(tag);
+      if (className) element.className = className;
+      element.textContent = String(value ?? "-");
+      parent.appendChild(element);
+      return element;
+    };
+    const paper = addText(report, "div", "invoice-paper", "");
 
-    const summary = document.createElement("table");
-    summary.className = "report-summary";
-    const summaryHead = summary.createTHead().insertRow();
-    ["Ringkasan", "Nilai"].forEach((label) => {
+    const banner = document.createElement("header");
+    banner.className = "invoice-print-banner";
+    addText(banner, "h1", "", "INVOICE");
+    addText(banner, "p", "invoice-print-number", `NO: ${invoice.invoice_number}`);
+    paper.appendChild(banner);
+
+    const parties = document.createElement("section");
+    parties.className = "invoice-parties";
+    const billTo = document.createElement("div");
+    billTo.className = "invoice-party";
+    addText(billTo, "h2", "", "Bill To:");
+    addText(billTo, "p", "", invoice.company_name);
+    if (order.contact_person) addText(billTo, "p", "", order.contact_person);
+    if (order.phone) addText(billTo, "p", "", order.phone);
+    if (order.email) addText(billTo, "p", "", order.email);
+
+    const from = document.createElement("div");
+    from.className = "invoice-party from";
+    addText(from, "h2", "", "From:");
+    addText(from, "p", "", "CV. SUMBER ARTHA");
+    addText(from, "p", "", `No. PO: ${invoice.po_number}`);
+    addText(from, "p", "", `No. Order: ${invoice.order_number}`);
+    parties.append(billTo, from);
+    paper.appendChild(parties);
+
+    const meta = document.createElement("section");
+    meta.className = "invoice-meta";
+    addText(meta, "p", "", `Tanggal: ${formatDate(invoice.invoice_date)}`);
+    addText(meta, "p", "", `Jatuh Tempo: ${formatDate(invoice.due_date)}`);
+    addText(meta, "p", "", `Termin: TOP ${Number(invoice.top_days) || 90} Hari`);
+    paper.appendChild(meta);
+
+    const itemTable = document.createElement("table");
+    itemTable.className = "invoice-items";
+    const itemHead = itemTable.createTHead().insertRow();
+    ["Description", "Qty", "Price", "Total"].forEach((label) => {
       const cell = document.createElement("th");
       cell.textContent = label;
-      summaryHead.appendChild(cell);
+      itemHead.appendChild(cell);
     });
-    const summaryBody = summary.createTBody();
-    [
-      ["Total Invoice", String(invoices.length)],
-      ["Total Tagihan", formatRupiah(totalAmount)],
-      ["Sisa Tagihan", formatRupiah(remainingAmount)],
-      [
-        "Pembayaran pada invoice lunas (akumulasi)",
-        `${paidInvoicePaymentCount} transaksi`,
-      ],
-    ].forEach(([label, value]) => {
-      const row = summaryBody.insertRow();
-      addCell(row, label);
-      addCell(row, value);
+    const itemBody = itemTable.createTBody();
+    const orderItems = Array.isArray(order.items) ? order.items : [];
+    const itemizedTotal = orderItems.reduce(
+      (sum, item) =>
+        sum +
+        (Number(item.quantity) || 0) * (Number(item.unit_price) || 0),
+      0,
+    );
+    const items =
+      orderItems.length > 0 &&
+      Math.abs(itemizedTotal - (Number(invoice.total_amount) || 0)) < 0.01
+        ? orderItems
+        : [null];
+    (items.length ? items : [null]).forEach((item) => {
+      const row = itemBody.insertRow();
+      const descriptionCell = row.insertCell();
+      const description = item
+        ? item.drawer_type_code
+        : `Tagihan Invoice ${invoice.invoice_number} — PO ${invoice.po_number}`;
+      descriptionCell.textContent = String(description || "-");
+      if (item) {
+        const dimensions = [
+          item.finished_length_mm,
+          item.finished_width_mm,
+          item.finished_height_mm,
+        ]
+          .map((dimension) => Number(dimension) || 0)
+          .join(" × ");
+        addText(descriptionCell, "span", "item-dimensions", `${dimensions} mm`);
+      }
+      const quantity = item ? Number(item.quantity) || 0 : 1;
+      const unitPrice = item
+        ? Number(item.unit_price) || 0
+        : Number(invoice.total_amount) || 0;
+      addCell(row, String(quantity));
+      addCell(row, formatRupiah(unitPrice));
+      addCell(row, formatRupiah(quantity * unitPrice));
     });
-    report.appendChild(summary);
-    const paymentNote = document.createElement("p");
-    paymentNote.textContent =
-      "Kolom jumlah pembayaran menunjukkan transaksi terverifikasi per invoice; invoice lunas telah menerima pembayaran hingga seluruh tagihan terbayar.";
-    report.appendChild(paymentNote);
 
-    const heading = document.createElement("h2");
-    heading.textContent = "Daftar Invoice";
-    report.appendChild(heading);
-    const table = document.createElement("table");
-    const headers = [
-      "No. Invoice",
-      "No. Order",
-      "No. PO",
-      "Customer",
-      "Tanggal Invoice",
-      "Jatuh Tempo",
-      "TOP (Hari)",
-      "Total Tagihan",
-      "Sudah Dibayar",
-      "Sisa Tagihan",
-      "Jumlah Pembayaran",
-      "Status",
-    ];
-    const thead = table.createTHead();
-    const headerRow = thead.insertRow();
-    headers.forEach((label) => {
-      const cell = document.createElement("th");
-      cell.textContent = label;
-      headerRow.appendChild(cell);
-    });
-    const tbody = table.createTBody();
-    if (!invoices.length) {
-      const row = tbody.insertRow();
-      const cell = row.insertCell();
-      cell.colSpan = headers.length;
-      cell.textContent = "Belum ada data invoice.";
-    } else {
-      invoices.forEach((invoice) => {
-        const row = tbody.insertRow();
-        const paymentCount = Number(invoice.payment_count) || 0;
-        const paymentDetails =
-          invoice.status === "paid"
-            ? paymentCount
-              ? `${paymentCount} kali (lunas)`
-              : "Riwayat tidak tercatat"
-            : `${paymentCount} kali (belum lunas)`;
-        [
-          invoice.invoice_number,
-          invoice.order_number,
-          invoice.po_number,
-          invoice.company_name,
-          formatDate(invoice.invoice_date),
-          formatDate(invoice.due_date),
-          `TOP ${Number(invoice.top_days) || 90}`,
-          formatRupiah(invoice.total_amount),
-          formatRupiah(invoice.paid_amount),
-          formatRupiah(invoice.remaining_amount),
-          paymentDetails,
-          statusLabel(invoice.status),
-        ].forEach((value) => addCell(row, String(value ?? "-")));
-      });
-    }
-    report.appendChild(table);
-    try {
-      await report.querySelector(".print-report-header img").decode();
-    } catch {
-      notify("Logo perusahaan tidak dapat dimuat untuk dicetak.");
-      return;
-    }
+    const invoicePaymentStatus =
+      paymentCategory(invoice) === "paid" ? "Lunas" : "Belum Lunas";
+    const totalRow = itemTable.createTFoot().insertRow();
+    const totalLabel = document.createElement("td");
+    totalLabel.colSpan = 2;
+    totalLabel.textContent = "Total";
+    totalRow.appendChild(totalLabel);
+    addCell(totalRow, formatRupiah(invoice.total_amount));
+    const statusCell = addCell(totalRow, `Status: ${invoicePaymentStatus}`);
+    statusCell.className = `invoice-payment-status ${
+      invoicePaymentStatus === "Lunas" ? "paid" : "unpaid"
+    }`;
+    paper.appendChild(itemTable);
+
+    const note = document.createElement("section");
+    note.className = "invoice-note";
+    addText(note, "h2", "", "Note:");
+    addText(note, "p", "", `No. PO: ${invoice.po_number}`);
+    addText(note, "p", "", `Jatuh tempo: ${formatDate(invoice.due_date)}`);
+    paper.appendChild(note);
+
+    const footer = document.createElement("footer");
+    footer.className = "invoice-footer";
+    const payment = document.createElement("section");
+    payment.className = "invoice-payment";
+    addText(payment, "h2", "", "Payment Information:");
+    addText(payment, "p", "", `Total Tagihan: ${formatRupiah(invoice.total_amount)}`);
+    addText(payment, "p", "", `Sudah Dibayar: ${formatRupiah(invoice.paid_amount)}`);
+    addText(payment, "p", "", `Sisa Tagihan: ${formatRupiah(invoice.remaining_amount)}`);
+    addText(payment, "p", "", `Status: ${invoicePaymentStatus}`);
+    footer.append(payment);
+    addText(footer, "p", "invoice-thanks", "Thank You!");
+    paper.appendChild(footer);
+
     window.print();
   }
 
@@ -550,15 +594,35 @@ document.addEventListener("DOMContentLoaded", () => {
   document
     .getElementById("invoiceSearch")
     .addEventListener("input", renderInvoices);
-  document
-    .getElementById("btnPrintInvoice")
-    .addEventListener("click", printInvoiceReport);
+  filterButton.addEventListener("click", () => {
+    filterMenu.hidden = !filterMenu.hidden;
+    filterButton.setAttribute("aria-expanded", String(!filterMenu.hidden));
+    if (!filterMenu.hidden) reportStatusFilter.focus();
+  });
+  reportStatusFilter.addEventListener("change", () => {
+    selectedFilter = reportStatusFilter.value;
+    statusFilter.textContent =
+      statusOptions.find((option) => option.value === selectedFilter)?.label ||
+      statusOptions[0].label;
+    renderInvoices();
+  });
+  dateOrderFilter.addEventListener("change", () => {
+    dateOrder = dateOrderFilter.value;
+    renderInvoices();
+  });
+  document.addEventListener("click", (event) => {
+    if (!filterMenu.contains(event.target) && !filterButton.contains(event.target)) {
+      filterMenu.hidden = true;
+      filterButton.setAttribute("aria-expanded", "false");
+    }
+  });
   statusFilter.addEventListener("click", () => {
     const currentIndex = statusOptions.findIndex(
       (option) => option.value === selectedFilter,
     );
     const nextOption = statusOptions[(currentIndex + 1) % statusOptions.length];
     selectedFilter = nextOption.value;
+    reportStatusFilter.value = selectedFilter;
     statusFilter.textContent = nextOption.label;
     renderInvoices();
   });
