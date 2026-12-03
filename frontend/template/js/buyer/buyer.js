@@ -345,6 +345,7 @@ async function hydrateBuyerData() {
       el.textContent = `PIC: ${picName}`;
     });
     document.querySelectorAll(".tier-badge").forEach((el) => {
+      if (el.id === "resTierBadge") return; // dikelola kalkulator realtime
       el.textContent = `${tierName} Tier${discPct > 0 ? ` (-${discPct}%)` : ""}`;
     });
     document.querySelectorAll(".top-status-badge").forEach((el) => {
@@ -358,6 +359,24 @@ async function hydrateBuyerData() {
         ? "Fasilitas TOP 90 Hari (Disetujui)"
         : "Pembayaran DP & Pelunasan Tunai";
     });
+
+    // Kotak Evaluasi Kredit di halaman Pengajuan PO (Tahap 1)
+    const creditHeadline = document.getElementById("resCreditHeadline");
+    const creditDetail = document.getElementById("resCreditDetail");
+    if (creditHeadline && creditDetail) {
+      const topDays = allowTop90 ? 90 : 0;
+      creditHeadline.textContent = allowTop90
+        ? `Evaluasi Kredit: TOP ${topDays} Hari Memenuhi Syarat`
+        : "Evaluasi Kredit: Pembayaran DP + Tunai (Non-TOP)";
+      creditHeadline.style.color = allowTop90
+        ? "var(--status-success)"
+        : "var(--text-muted)";
+      creditDetail.innerHTML = `Berdasarkan skor kredit akun <strong>${creditScore}/1000</strong>, pesanan ini menggunakan skema <strong>DP ${dpPercent}%</strong>${
+        allowTop90
+          ? ` dan pelunasan bertempo <strong>${topDays} hari kalender</strong> setelah Surat Jalan/Invoice terbit.`
+          : ". Pelunasan penuh diperlukan sebelum Surat Jalan terbit."
+      }`;
+    }
 
     const greetingName = document.getElementById("buyerGreetingName");
     if (greetingName) greetingName.textContent = companyName;
@@ -389,8 +408,7 @@ async function hydrateBuyerData() {
     const totalActiveUnits = activeOrders.reduce(
       (sum, o) => sum + Number(o.total_units || 0),
       0,
-    );
-    const metricActivePo = document.getElementById("metricActivePo");
+    );    const metricActivePo = document.getElementById("metricActivePo");
     const metricActivePoSub = document.getElementById("metricActivePoSub");
     if (metricActivePo) {
       metricActivePo.textContent = `${activeOrders.length} Nomor PO`;
@@ -514,48 +532,147 @@ async function hydrateBuyerData() {
 // ----------------------------------------------------------------------------
 // 2. Real-Time Dimension & Sheet Requirement Calculator (Tahap 1)
 // ----------------------------------------------------------------------------
+// Konstanta pabrik: Kerf 3 mm, sambungan Dovetail 4 mm, papan standar 1220x2440 mm.
+const CALC_KERF_MM = 3;
+const CALC_DOVETAIL_MM = 4;
+const CALC_SHEET_W = 1220;
+const CALC_SHEET_L = 2440;
+
+function computeMtoEstimate({ P, L, T, Qty, materialName }) {
+  const name = String(materialName || "").toLowerCase();
+  const basePrice = name.includes("poplar") ? 125000 : 110000;
+
+  // 5 komponen per unit laci, dikelompokkan per tinggi strip (guillotine):
+  // dinding F/B + side (h = T + kerf), bottom base (h = L + kerf).
+  const partH = T + CALC_KERF_MM;
+  const groups = [
+    {
+      h: partH,
+      parts: [
+        [P + CALC_KERF_MM, 2], // Front + Back
+        [L + CALC_KERF_MM + 2 * CALC_DOVETAIL_MM, 2], // Side L + R (dovetail)
+      ],
+    },
+    { h: L + CALC_KERF_MM, parts: [[P + CALC_KERF_MM, 1]] }, // Bottom base
+  ];
+
+  // Batch production: kemas semua part (Qty-scaled) ke strip 1220 mm (FFD),
+  // lalu tumpuk strip per tinggi grup ke lembar 2440 mm. Offcut strip = waste.
+  const sheetArea = CALC_SHEET_W * CALC_SHEET_L;
+  let sheets = 0;
+  for (const g of groups) {
+    const widths = [];
+    for (const [w, n] of g.parts) {
+      for (let i = 0; i < n * Qty; i++) widths.push(w);
+    }
+    widths.sort((a, b) => b - a);
+    const strips = [];
+    for (const w of widths) {
+      const s = strips.find(
+        (st) => st.used + w + CALC_KERF_MM <= CALC_SHEET_W,
+      );
+      if (s) s.used += s.used === 0 ? w : w + CALC_KERF_MM;
+      else strips.push({ used: w });
+    }
+    const stripsPerSheet = Math.max(
+      1,
+      Math.floor((CALC_SHEET_L + CALC_KERF_MM) / (g.h + CALC_KERF_MM)),
+    );
+    sheets += Math.ceil(strips.length / stripsPerSheet);
+  }
+  sheets = Math.max(1, sheets);
+
+  // Yield industri: area bersih part / lembar terkonsumsi.
+  const netAreaPerUnit =
+    2 * (P * T) + 2 * ((L + 2 * CALC_DOVETAIL_MM) * T) + P * L;
+  const yieldPct = Math.min(
+    100,
+    ((netAreaPerUnit * Qty) / (sheets * sheetArea)) * 100,
+  );
+
+  // Tier kuantitas: Bronze <200, Silver <500, Gold >=500.
+  const tier =
+    Qty >= 500
+      ? { name: "Gold", disc: 0.05 }
+      : Qty >= 200
+        ? { name: "Silver", disc: 0.02 }
+        : { name: "Bronze", disc: 0 };
+  const systemUnitPrice = Math.round(basePrice * (1 - tier.disc));
+
+  return {
+    sheets,
+    yieldPct,
+    wastePct: 100 - yieldPct,
+    tier,
+    systemUnitPrice,
+  };
+}
+
 function initCalculator() {
   const pInput = document.getElementById("calcPanjang");
   const lInput = document.getElementById("calcLebar");
   const tInput = document.getElementById("calcTinggi");
   const qtyInput = document.getElementById("calcQty");
   const matSelect = document.getElementById("calcMaterial");
+  const priceInput = document.getElementById("calcProposedPrice");
 
   const resSheets = document.getElementById("resEstimatedSheets");
   const resWaste = document.getElementById("resEstimatedWaste");
   const resUnitCost = document.getElementById("resEstimatedUnitCost");
+  const resTotal = document.getElementById("resEstimatedTotal");
+  const resTierBadge = document.getElementById("resTierBadge");
+  const resSheetBadge = document.getElementById("resSheetSizeBadge");
 
   if (!pInput || !lInput || !tInput || !qtyInput) return;
 
   function calculate() {
-    const P = parseFloat(pInput.value) || 450;
-    const L = parseFloat(lInput.value) || 380;
-    const T = parseFloat(tInput.value) || 140;
-    const Qty = parseInt(qtyInput.value, 10) || 100;
+    const P = parseFloat(pInput.value) || 0;
+    const L = parseFloat(lInput.value) || 0;
+    const T = parseFloat(tInput.value) || 0;
+    const Qty = parseInt(qtyInput.value, 10) || 0;
+    const proposed = parseFloat(priceInput?.value) || 0;
     const matLabel =
       matSelect?.options[matSelect.selectedIndex]?.text ||
       matSelect?.value ||
       "LVB Poplar";
 
-    const wallArea = 2 * (L * T) + 2 * ((P + 8) * T);
-    const sheetArea = 1220 * 2440;
-    const usableAreaPerSheet = sheetArea * 0.88;
-    const totalWallArea = wallArea * Qty;
-    const sheetsNeeded = Math.ceil(totalWallArea / usableAreaPerSheet);
-
-    let basePrice = matLabel.toLowerCase().includes("poplar") ? 125000 : 110000;
-    if (Qty >= 500) basePrice *= 0.95;
-
-    if (resSheets) resSheets.textContent = `${sheetsNeeded} Lembar Standar`;
-    if (resWaste) resWaste.textContent = `± 8.5% (Teroptimasi 2D)`;
-    if (resUnitCost) {
-      resUnitCost.textContent = `Rp ${basePrice.toLocaleString("id-ID")} / Unit`;
+    if (P <= 0 || L <= 0 || T <= 0 || Qty <= 0) {
+      [resSheets, resWaste, resUnitCost, resTotal].forEach((el) => {
+        if (el) el.textContent = "—";
+      });
+      return;
     }
+
+    const est = computeMtoEstimate({ P, L, T, Qty, materialName: matLabel });
+
+    if (resSheets) resSheets.textContent = `${est.sheets} Lembar Standar`;
+    if (resWaste) {
+      resWaste.textContent = `± ${est.wastePct.toFixed(1)}% Waste (${est.yieldPct.toFixed(1)}% Efisiensi)`;
+    }
+    if (resSheetBadge) {
+      resSheetBadge.textContent = `${CALC_SHEET_W}×${CALC_SHEET_L} mm`;
+    }
+
+    // Penawaran customer (> 0) jadi acuan utama; kosong -> estimasi sistem per tier.
+    const unitPrice = proposed > 0 ? proposed : est.systemUnitPrice;
+    if (resUnitCost) {
+      resUnitCost.textContent = `${formatRupiah(unitPrice)} / Unit`;
+      resUnitCost.title =
+        proposed > 0
+          ? "Sesuai penawaran harga awal Anda"
+          : "Estimasi otomatis sistem (tier kuantitas)";
+    }
+    if (resTierBadge) {
+      resTierBadge.textContent = `Tier ${est.tier.name}${est.tier.disc ? ` (-${Math.round(est.tier.disc * 100)}%)` : ""}`;
+      resTierBadge.className = `tier-badge ${est.tier.name === "Gold" ? "tier-gold" : est.tier.name === "Silver" ? "tier-silver" : "tier-bronze"}`;
+    }
+    if (resTotal) resTotal.textContent = formatRupiah(unitPrice * Qty);
   }
 
-  [pInput, lInput, tInput, qtyInput, matSelect].forEach((el) => {
-    if (el) el.addEventListener("input", calculate);
-    if (el && el.tagName === "SELECT") el.addEventListener("change", calculate);
+  [pInput, lInput, tInput, qtyInput, matSelect, priceInput].forEach((el) => {
+    if (!el) return;
+    el.addEventListener("input", calculate);
+    if (el.tagName === "SELECT") el.addEventListener("change", calculate);
   });
 
   calculate();
@@ -636,7 +753,7 @@ function initFormSubmissions() {
       const heightMm = Number(document.getElementById("calcTinggi")?.value);
       const qtyVal = Number(document.getElementById("calcQty")?.value);
       const proposedPrice = Number(
-        document.getElementById("calcProposedPrice")?.value || 125000,
+        document.getElementById("calcProposedPrice")?.value || 0,
       );
       const poNumber =
         document.getElementById("poNumberInput")?.value.trim() || "";
@@ -655,6 +772,14 @@ function initFormSubmissions() {
         return;
       }
 
+      const est = computeMtoEstimate({
+        P: lengthMm,
+        L: widthMm,
+        T: heightMm,
+        Qty: qtyVal,
+        materialName: matLabel,
+      });
+
       const submitBtn = mtoForm.querySelector('button[type="submit"]');
       const btnTextEl = submitBtn?.querySelector(".btn-text");
       const originalBtnText = btnTextEl ? btnTextEl.textContent : "";
@@ -672,6 +797,8 @@ function initFormSubmissions() {
             height_mm: heightMm,
             quantity: qtyVal,
             unit_price: proposedPrice,
+            estimated_sheets: est.sheets,
+            estimated_yield_percent: Number(est.yieldPct.toFixed(2)),
           },
         ];
         fd.append("items", JSON.stringify(itemsPayload));

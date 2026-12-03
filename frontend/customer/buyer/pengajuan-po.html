@@ -225,7 +225,7 @@
                   <div class="form-group">
                     <label class="form-label" for="calcProposedPrice">PENAWARAN HARGA AWAL / UNIT (RP)</label>
                     <div class="input-wrapper">
-                      <input type="number" id="calcProposedPrice" class="form-control" value="125000" min="1000" step="500" required />
+                      <input type="number" id="calcProposedPrice" class="form-control" value="125000" min="1000" step="500" placeholder="Otomatis dari estimasi sistem" />
                       <span style="position: absolute; right: 12px; font-size: 0.75rem; color: var(--text-light);">Rp</span>
                     </div>
                   </div>
@@ -297,32 +297,39 @@
                   <div class="dim-calculator-box">
                     <div class="calc-result-text">
                       <span style="font-size: 0.7rem; text-transform: uppercase;">Estimasi Lembaran Kayu:</span>
-                      <strong id="resEstimatedSheets" style="font-size: 1.15rem; color: var(--wood-darkest);">42 Lembar Standar</strong>
+                      <strong id="resEstimatedSheets" style="font-size: 1.15rem; color: var(--wood-darkest);">—</strong>
                     </div>
-                    <span style="font-size: 0.7rem; background: #E8DFC8; color: var(--wood-dark); padding: 0.2rem 0.5rem; border-radius: 4px; font-weight: 700;">1220×2440 mm</span>
+                    <span id="resSheetSizeBadge" style="font-size: 0.7rem; background: #E8DFC8; color: var(--wood-dark); padding: 0.2rem 0.5rem; border-radius: 4px; font-weight: 700;">1220×2440 mm</span>
                   </div>
 
                   <div class="dim-calculator-box">
                     <div class="calc-result-text">
                       <span style="font-size: 0.7rem; text-transform: uppercase;">Efisiensi Pola Potong (Yield):</span>
-                      <strong id="resEstimatedWaste" style="font-size: 1rem; color: var(--status-success);">± 8.5% Waste (91.5% Efisiensi)</strong>
+                      <strong id="resEstimatedWaste" style="font-size: 1rem; color: var(--status-success);">—</strong>
                     </div>
                   </div>
 
                   <div class="dim-calculator-box">
                     <div class="calc-result-text">
                       <span style="font-size: 0.7rem; text-transform: uppercase;">Estimasi Biaya Satuan:</span>
-                      <strong id="resEstimatedUnitCost" style="font-size: 1.1rem; color: var(--wood-primary);">Rp 118.750 / Unit</strong>
+                      <strong id="resEstimatedUnitCost" style="font-size: 1.1rem; color: var(--wood-primary);">—</strong>
                     </div>
-                    <span class="tier-badge tier-gold">Disc 5% (Gold)</span>
+                    <span id="resTierBadge" class="tier-badge tier-gold">—</span>
+                  </div>
+
+                  <div class="dim-calculator-box">
+                    <div class="calc-result-text">
+                      <span style="font-size: 0.7rem; text-transform: uppercase;">Estimasi Total Nilai Pesanan:</span>
+                      <strong id="resEstimatedTotal" style="font-size: 1.1rem; color: var(--wood-darkest);">—</strong>
+                    </div>
                   </div>
                 </div>
 
                 <!-- B2B Credit Notice -->
                 <div style="background: rgba(46, 107, 79, 0.08); border-radius: 8px; padding: 0.85rem; border: 1px solid rgba(46, 107, 79, 0.2); margin-top: 1.25rem;">
-                  <strong style="display: block; font-size: 0.78rem; color: var(--status-success); margin-bottom: 0.2rem;">Evaluasi Kredit: TOP 90 Hari Memenuhi Syarat</strong>
-                  <p style="font-size: 0.72rem; color: var(--text-muted); line-height: 1.4;">
-                    Berdasarkan skor kredit akun <strong>740/1000</strong>, pesanan ini berhak menggunakan skema <strong>DP 30%</strong> dan pelunasan bertempo <strong>90 hari kalender</strong> setelah Surat Jalan/Invoice terbit.
+                  <strong id="resCreditHeadline" style="display: block; font-size: 0.78rem; color: var(--status-success); margin-bottom: 0.2rem;">Evaluasi Kredit: memuat profil kredit…</strong>
+                  <p style="font-size: 0.72rem; color: var(--text-muted); line-height: 1.4;" id="resCreditDetail">
+                    Mengambil skor kredit akun dari server…
                   </p>
                 </div>
 

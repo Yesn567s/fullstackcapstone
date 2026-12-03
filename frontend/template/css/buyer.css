@@ -115,6 +115,16 @@
   color: #92400E;
 }
 
+.tier-silver {
+  background: #E2E8F0;
+  color: #334155;
+}
+
+.tier-bronze {
+  background: #FDE8D7;
+  color: #7C2D12;
+}
+
 .top-status-badge {
   font-size: 0.65rem;
   font-weight: 700;
