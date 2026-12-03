@@ -261,6 +261,22 @@ async function updateJobStatus(req, res) {
       [jobId],
     );
 
+    // Blokir pemulatan job jika PO masih menunggu bahan susulan (waiting_for_material).
+    if (job) {
+      const [jobOrderRows] = await connection.execute(
+        'SELECT status, material_shortage_note FROM orders WHERE id = ? LIMIT 1',
+        [job.order_id],
+      );
+      const jobOrder = Array.isArray(jobOrderRows) ? jobOrderRows[0] : null;
+      if (jobOrder?.status === 'waiting_for_material' && status === 'in_progress') {
+        await connection.rollback();
+        return res.status(409).json({
+          success: false,
+          message: `Pemotongan diblokir: PO ${jobOrder.material_shortage_note || 'menunggu bahan susulan dari Customer.'}`,
+        });
+      }
+    }
+
     if (!job) {
       await connection.rollback();
       return res.status(404).json({ success: false, message: 'Pekerjaan tidak ditemukan.' });
@@ -455,6 +471,13 @@ async function updateOrderStage(req, res) {
     if (!orderRow) {
       await connection.rollback();
       return res.status(404).json({ success: false, message: 'PO tidak ditemukan.' });
+    }
+    if (orderRow.status === 'waiting_for_material') {
+      await connection.rollback();
+      return res.status(409).json({
+        success: false,
+        message: 'Aktivitas produksi diblokir: PO menunggu bahan susulan dari Customer.',
+      });
     }
 
     await connection.execute(
@@ -754,6 +777,71 @@ async function listQcInspections(req, res) {
   }
 }
 
+// POST /api/operator/offcuts/:id/split — resize/split offcut jadi komponen kecil
+// (cleat / support / corner). Offcut sumber -> 'used', hasil potongan -> 'available'.
+async function splitOffcut(req, res) {
+  const offcutId = Number(req.params.id);
+  const pieces = Array.isArray(req.body.pieces) ? req.body.pieces : [];
+  if (!Number.isInteger(offcutId) || offcutId < 1 || !pieces.length) {
+    return res.status(422).json({ success: false, message: 'Data resize offcut tidak valid.' });
+  }
+
+  let connection;
+  try {
+    connection = await db.getConnection();
+    await connection.beginTransaction();
+
+    const [[offcut]] = await connection.execute(
+      "SELECT * FROM offcuts WHERE id = ? AND status = 'available' FOR UPDATE",
+      [offcutId],
+    );
+    if (!offcut) {
+      await connection.rollback();
+      return res.status(404).json({ success: false, message: 'Offcut tidak ditemukan / sudah tidak tersedia.' });
+    }
+
+    const srcArea = Number(offcut.length_mm) * Number(offcut.width_mm);
+    const usedArea = pieces.reduce(
+      (sum, p) => sum + Number(p.length_mm) * Number(p.width_mm) * Number(p.quantity || 1),
+      0,
+    );
+    if (usedArea > srcArea) {
+      await connection.rollback();
+      return res.status(422).json({
+        success: false,
+        message: `Total luas potongan (${Math.round(usedArea).toLocaleString('id-ID')} mm²) melebihi luas offcut sumber (${Math.round(srcArea).toLocaleString('id-ID')} mm²).`,
+      });
+    }
+
+    let created = 0;
+    for (const p of pieces) {
+      const qty = Math.max(1, Number(p.quantity || 1));
+      for (let i = 0; i < qty; i += 1) {
+        await connection.execute(
+          `INSERT INTO offcuts (material_id, customer_id, length_mm, width_mm, grain_orientation, status, location_tag)
+           VALUES (?, ?, ?, ?, 'any', 'available', ?)`,
+          [offcut.material_id, offcut.customer_id, p.length_mm, p.width_mm, `${offcut.location_tag || 'RAK'}-SPLIT`],
+        );
+        created += 1;
+      }
+    }
+    await connection.execute("UPDATE offcuts SET status = 'used' WHERE id = ?", [offcutId]);
+    await connection.commit();
+    return res.json({
+      success: true,
+      message: `Offcut di-resize menjadi ${created} potongan kecil (status available).`,
+    });
+  } catch (error) {
+    if (connection) {
+      try { await connection.rollback(); } catch (e) { console.error('Split offcut rollback:', e); }
+    }
+    console.error('Split offcut error:', error);
+    return res.status(500).json({ success: false, message: 'Gagal melakukan resize/split offcut.' });
+  } finally {
+    if (connection) connection.release();
+  }
+}
+
 module.exports = {
   getSummary,
   getJobs,
@@ -767,5 +855,6 @@ module.exports = {
   listOffcuts,
   listOffcutMaterials,
   createOffcut,
+  splitOffcut,
   submitQC,
 };

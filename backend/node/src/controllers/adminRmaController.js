@@ -6,6 +6,7 @@ async function listRmaRequests(req, res) {
       `SELECT r.id, r.rma_number, r.order_id, r.delivery_id, r.customer_id,
               r.request_date, r.proof_media_url, r.claim_reason,
               r.verification_status, r.action_type, r.credit_note_amount,
+              r.resolution_type, r.material_source,
               r.updated_at,
               o.order_number, o.po_number, o.status AS order_status,
               c.company_name,

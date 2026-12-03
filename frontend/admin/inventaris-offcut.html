@@ -156,6 +156,15 @@
           <div class="admin-detail-item"><span>Pemilik Material</span><strong id="detailOffcutOwner">-</strong></div>
           <div class="admin-detail-item"><span>Orientasi Serat</span><strong id="detailOffcutGrain">-</strong></div>
         </div>
+        <div id="offcutSplitSection" style="border-top:1px solid #e2e8f0;margin-top:0.75rem;padding-top:0.85rem;">
+          <h3 style="margin:0 0 0.5rem;font-size:0.9rem;">Resize / Split Offcut</h3>
+          <p style="margin:0 0 0.6rem;font-size:0.76rem;color:#64748b;">Pecah offcut ini menjadi potongan kecil (cleat / support / corner). Total luas potongan tidak boleh melebihi luas offcut.</p>
+          <div id="offcutSplitRows" style="display:flex;flex-direction:column;gap:0.5rem;"></div>
+          <div style="display:flex;gap:0.5rem;margin-top:0.6rem;">
+            <button type="button" id="btnAddSplitRow" style="background:#475569;color:#fff;border:none;border-radius:6px;padding:0.4rem 0.8rem;font-size:0.78rem;font-weight:700;cursor:pointer;">+ Baris Potongan</button>
+            <button type="button" id="btnSubmitSplit" style="background:#065f46;color:#fff;border:none;border-radius:6px;padding:0.4rem 0.8rem;font-size:0.78rem;font-weight:700;cursor:pointer;">Simpan Resize</button>
+          </div>
+        </div>
       </div>
     </div>
     <div class="offcut-form-modal hidden" id="offcutFormModal" role="dialog" aria-modal="true" aria-labelledby="offcutFormTitle">

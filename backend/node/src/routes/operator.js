@@ -92,6 +92,24 @@ router.post(
   ctrl.createOffcut,
 );
 
+// POST /api/operator/offcuts/:id/split — resize/split offcut jadi komponen kecil
+// body: { pieces: [{ component_type, length_mm, width_mm, quantity }] }
+const splitSchema = Joi.object({
+  pieces: Joi.array().items(
+    Joi.object({
+      component_type: Joi.string().valid('cleat', 'support', 'corner').required(),
+      length_mm: Joi.number().positive().max(9999).precision(2).required(),
+      width_mm: Joi.number().positive().max(9999).precision(2).required(),
+      quantity: Joi.number().integer().positive().max(500).default(1),
+    }).unknown(false),
+  ).min(1).required(),
+}).unknown(false);
+router.post(
+  '/offcuts/:id/split',
+  validateBody(splitSchema, 'Data resize offcut tidak valid.'),
+  ctrl.splitOffcut,
+);
+
 // POST /api/operator/qc  body: { order_id, quantity_inspected, squareness_passed, dimension_passed, notes? }
 router.post(
   '/qc',

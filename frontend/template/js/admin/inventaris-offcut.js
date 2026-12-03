@@ -161,7 +161,63 @@ document.addEventListener("DOMContentLoaded", () => {
       offcut.company_name || "Internal";
     document.getElementById("detailOffcutGrain").textContent =
       grainLabels[offcut.grain_orientation] || offcut.grain_orientation || "-";
+    setupSplitSection(offcut);
     detailModal.classList.remove("hidden");
+  }
+
+  // Resize/Split offcut: rows dinamis {tipe, panjang, lebar, qty} -> POST /offcuts/:id/split.
+  function setupSplitSection(offcut) {
+    const rowsEl = document.getElementById("offcutSplitRows");
+    const isSplittable = offcut.status === "available";
+    rowsEl.innerHTML = "";
+    document.getElementById("offcutSplitSection").style.display = isSplittable ? "" : "none";
+    if (!isSplittable) return;
+    addSplitRow();
+
+    document.getElementById("btnAddSplitRow").onclick = addSplitRow;
+    document.getElementById("btnSubmitSplit").onclick = async () => {
+      const rows = Array.from(rowsEl.querySelectorAll(".split-row")).map((r) => ({
+        component_type: r.querySelector(".split-type").value,
+        length_mm: Number(r.querySelector(".split-length").value),
+        width_mm: Number(r.querySelector(".split-width").value),
+        quantity: Number(r.querySelector(".split-qty").value || 1),
+      }));
+      const valid = rows.every(
+        (p) => p.length_mm > 0 && p.width_mm > 0 && p.quantity > 0 && p.component_type,
+      );
+      if (!valid) {
+        notify("Lengkapi semua baris potongan (tipe, panjang, lebar, jumlah).");
+        return;
+      }
+      try {
+        const res = await request(`/api/operator/offcuts/${offcut.id}/split`, {
+          method: "POST",
+          body: JSON.stringify({ pieces: rows }),
+        });
+        notify(res.message || "Offcut berhasil di-resize.");
+        detailModal.classList.add("hidden");
+        await loadOffcuts();
+      } catch (err) {
+        notify(err.message);
+      }
+    };
+  }
+
+  function addSplitRow() {
+    const rowsEl = document.getElementById("offcutSplitRows");
+    const row = document.createElement("div");
+    row.className = "split-row";
+    row.style.cssText = "display:grid;grid-template-columns:1.2fr 1fr 1fr 0.6fr;gap:0.4rem;";
+    row.innerHTML = `
+      <select class="split-type" style="padding:0.3rem;border:1px solid #cbd5e1;border-radius:6px;">
+        <option value="cleat">Cleat</option>
+        <option value="support">Support</option>
+        <option value="corner">Corner</option>
+      </select>
+      <input class="split-length" type="number" min="1" placeholder="Panjang mm" style="padding:0.3rem;border:1px solid #cbd5e1;border-radius:6px;" />
+      <input class="split-width" type="number" min="1" placeholder="Lebar mm" style="padding:0.3rem;border:1px solid #cbd5e1;border-radius:6px;" />
+      <input class="split-qty" type="number" min="1" value="1" title="Jumlah" style="padding:0.3rem;border:1px solid #cbd5e1;border-radius:6px;" />`;
+    rowsEl.appendChild(row);
   }
 
   async function loadMaterials() {

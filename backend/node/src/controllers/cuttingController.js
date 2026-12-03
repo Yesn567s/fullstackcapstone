@@ -18,6 +18,18 @@ async function optimizeCutting(req, res) {
   }
 
   try {
+    // Blokir produksi saat PO menunggu bahan susulan (waiting_for_material).
+    const [[orderRow]] = await db.execute(
+      'SELECT status, material_shortage_note FROM orders WHERE id = ? LIMIT 1',
+      [orderId],
+    );
+    if (orderRow?.status === 'waiting_for_material') {
+      return res.status(409).json({
+        success: false,
+        message: `Produksi diblokir: PO menunggu bahan susulan dari Customer (${orderRow.material_shortage_note || 'saldo konsinyasi kurang'}).`,
+      });
+    }
+
     // Biarkan operator_id NULL agar semua operator di lantai produksi dapat melihat & mengambil job.
     const result = await optimizeOrder(db, orderId, null);
     return res.json({ success: true, data: result });

@@ -152,12 +152,22 @@ exports.getDashboard = async (req, res) => {
       [customerId],
     );
 
+    // Banner peringatan: PO yang menunggu bahan susulan (waiting_for_material).
+    const [materialShortages] = await db.execute(
+      `SELECT id, order_number, po_number, material_shortage_sheets, material_shortage_note, updated_at
+       FROM orders
+       WHERE customer_id = ? AND status = 'waiting_for_material'
+       ORDER BY updated_at DESC`,
+      [customerId],
+    );
+
     return ok(res, {
       customer,
       credit,
       order_stats: orderStats,
       consignment_remaining_sheets: Number(consignment[0].remaining_sheets),
       consignment_materials: consignmentMaterials,
+      material_shortages: materialShortages,
     });
   } catch (error) {
     console.error('getDashboard error:', error);
@@ -1356,8 +1366,8 @@ exports.getInvoices = async (req, res) => {
   try {
     const [rows] = await db.execute(
       `SELECT i.id, i.order_id, o.order_number, i.invoice_number, i.invoice_date, i.due_date,
-              i.total_amount, i.paid_amount, i.status,
-              (i.total_amount - i.paid_amount) AS remaining_amount,
+              i.total_amount, i.paid_amount, i.credit_note_deduction, i.status,
+              (i.total_amount - i.paid_amount - i.credit_note_deduction) AS remaining_amount,
               DATEDIFF(i.due_date, CURDATE()) AS days_until_due,
               (SELECT COUNT(*) FROM invoice_payments ip WHERE ip.invoice_id = i.id) AS payment_records,
               (SELECT ip2.verification_status FROM invoice_payments ip2 WHERE ip2.invoice_id = i.id ORDER BY ip2.id DESC LIMIT 1) AS latest_payment_status,
@@ -1382,7 +1392,8 @@ exports.listRma = async (req, res) => {
   try {
     const [rows] = await db.execute(
       `SELECT r.id, r.rma_number, r.request_date, r.claim_reason, r.verification_status,
-              r.action_type, r.credit_note_amount, r.order_id, o.order_number, o.po_number,
+              r.action_type, r.credit_note_amount, r.resolution_type, r.material_source,
+              r.order_id, o.order_number, o.po_number,
               d.delivery_note_number
        FROM rma_requests r
        JOIN orders o ON o.id = r.order_id

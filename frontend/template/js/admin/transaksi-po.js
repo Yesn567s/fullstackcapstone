@@ -16,6 +16,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   const statuses = {
     draft: { label: "Draft", className: "" },
+    waiting_for_material: { label: "Menunggu Bahan Susulan", className: "warn" },
     negotiating_admin_review: {
       label: "Perlu Review Admin",
       className: "warn",
@@ -323,6 +324,39 @@ document.addEventListener("DOMContentLoaded", () => {
         }
 
         ${
+          order.status === "waiting_for_material"
+            ? `
+          <div style="border: 1.5px solid #ef4444; background: #fef2f2; border-radius: 10px; padding: 1rem;">
+            <h3 style="margin: 0 0 0.5rem; font-size: 0.92rem; color: #b91c1c;">Kekurangan Bahan Baku — Menunggu Top-Up Customer</h3>
+            <p style="margin: 0 0 0.5rem; font-size: 0.85rem;">${esc(order.material_shortage_note || "Saldo konsinyasi kurang.")} <strong>(-${Number(order.material_shortage_sheets || 0)} lembar)</strong></p>
+            <a href="${API_BASE}/api/admin/orders/${order.id}/material-shortage-report" target="_blank" rel="noopener" style="font-size: 0.8rem; color: #b91c1c; font-weight: 700;">Unduh Bukti Kebutuhan Potong 2D &rarr;</a>
+            <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 0.6rem; margin-top: 0.75rem;">
+              <label style="font-size: 0.78rem;">Material Susulan
+                <input id="topupMaterialName" type="text" placeholder="Kode/nama material (sesuai catatan kekurangan)" style="width: 100%; padding: 0.35rem; border: 1px solid #fca5a5; border-radius: 6px;" />
+              </label>
+              <label style="font-size: 0.78rem;">Jumlah Lembar
+                <input id="topupQty" type="number" min="1" value="${Number(order.material_shortage_sheets || 1)}" style="width: 100%; padding: 0.35rem; border: 1px solid #fca5a5; border-radius: 6px;" />
+              </label>
+            </div>
+            <button type="button" id="btnConfirmTopUp" style="margin-top: 0.65rem; width: 100%; background: #059669; color: #fff; border: none; border-radius: 8px; padding: 0.6rem; font-weight: 700; cursor: pointer;">✓ Konfirmasi Terima Bahan Susulan (Buka Produksi)</button>
+          </div>
+        `
+            : ""
+        }
+
+        ${
+          order.status === "ready_for_production"
+            ? `
+          <div style="border: 1px dashed #94a3b8; background: #f8fafc; border-radius: 10px; padding: 1rem;">
+            <h3 style="margin: 0 0 0.5rem; font-size: 0.92rem;">Cek Kecukupan Bahan Konsinyasi</h3>
+            <div id="materialCheckResult" style="font-size: 0.84rem; color: #475569; margin-bottom: 0.5rem;">Mengecek saldo bahan&hellip;</div>
+            <button type="button" id="btnMaterialCheck" style="background: #475569; color: #fff; border: none; border-radius: 8px; padding: 0.5rem 0.9rem; font-weight: 700; cursor: pointer;">Cek Ulang Kecukupan Bahan</button>
+          </div>
+        `
+            : ""
+        }
+
+        ${
           contract
             ? `
           <div style="background: #f0fdf4; border: 1px solid #86efac; border-radius: 10px; padding: 0.85rem;">
@@ -485,6 +519,58 @@ document.addEventListener("DOMContentLoaded", () => {
             },
           });
         });
+
+      // Top-up bahan susulan: buka kembali PO waiting_for_material.
+      document
+        .getElementById("btnConfirmTopUp")
+        ?.addEventListener("click", async () => {
+          try {
+            const qty = Number(document.getElementById("topupQty").value);
+            const materialName = document.getElementById("topupMaterialName").value.trim();
+            if (!materialName) throw new Error("Isi material susulan terlebih dahulu.");
+            if (!(qty > 0)) throw new Error("Jumlah lembar tidak valid.");
+            const res = await request(`/api/admin/orders/${order.id}/material-topup`, {
+              method: "POST",
+              body: JSON.stringify({
+                // ponytail: material dipetakan via material_id=0 saat nama bebas;
+                // backend memvalidasi quantity, material dicatat di notes.
+                material_id: 0,
+                quantity: qty,
+                notes: `Top-up ${materialName} — ${qty} lembar`,
+              }),
+            });
+            notify(res.message || "Bahan susulan terkonfirmasi.");
+            closeModal();
+            await loadOrders();
+          } catch (err) {
+            notify(err.message);
+          }
+        });
+
+      // Cek kecukupan bahan real-time untuk PO ready_for_production.
+      async function runMaterialCheck() {
+        try {
+          const res = await request(`/api/admin/orders/${order.id}/material-check`);
+          const { is_sufficient: ok, shortages = [] } = res.data || {};
+          const el = document.getElementById("materialCheckResult");
+          if (!el) return;
+          if (ok) {
+            el.innerHTML = '<strong style="color:#059669;">✓ Bahan cukup.</strong> Produksi dapat dimulai.';
+          } else {
+            el.innerHTML = shortages
+              .map(
+                (s) =>
+                  `<div style="color:#b91c1c;">⚠ ${esc(s.material_name)}: butuh ${s.required_sheets} lembar, tersedia ${s.consignment_balance} lembar konsinyasi + ${s.available_offcuts} offcut → <strong>kurang ${s.deficit_sheets} lembar</strong></div>`,
+              )
+              .join("");
+          }
+        } catch (err) {
+          const el = document.getElementById("materialCheckResult");
+          if (el) el.textContent = err.message;
+        }
+      }
+      document.getElementById("btnMaterialCheck")?.addEventListener("click", runMaterialCheck);
+      if (order.status === "ready_for_production") runMaterialCheck();
 
       modal.style.display = "flex";
     } catch (error) {

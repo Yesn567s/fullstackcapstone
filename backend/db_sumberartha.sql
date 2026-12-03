@@ -151,12 +151,16 @@ CREATE TABLE orders (
         'quote_agreed',
         'contract_signed',
         'dp_pending',
+        'waiting_for_material',
         'ready_for_production',
         'in_production',
+        'qc_pending',
         'partially_shipped',
         'completed',
         'cancelled'
     ) DEFAULT 'draft',
+    material_shortage_sheets INT NULL, -- Selisih kekurangan lembaran konsinyasi (waiting_for_material)
+    material_shortage_note VARCHAR(255) NULL, -- Rincian kekurangan per material untuk permintaan top-up
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     FOREIGN KEY (customer_id) REFERENCES customers(id) ON DELETE CASCADE
@@ -271,25 +275,17 @@ CREATE TABLE offcuts (
     width_mm DECIMAL(8,2) NOT NULL,
     grain_orientation ENUM('lengthwise', 'widthwise', 'any') DEFAULT 'lengthwise',
     status ENUM('available', 'reserved', 'used', 'scrapped') DEFAULT 'available',
+    allocated_to_po_id INT NULL, -- Offcut dikunci untuk menambal kekurangan PO tertentu
+    allocated_to_rma_id INT NULL, -- Offcut dikunci sebagai bahan pengganti RMA tertentu
     location_tag VARCHAR(50),
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     FOREIGN KEY (material_id) REFERENCES materials(id),
-    FOREIGN KEY (customer_id) REFERENCES customers(id) ON DELETE SET NULL
+    FOREIGN KEY (customer_id) REFERENCES customers(id) ON DELETE SET NULL,
+    CONSTRAINT fk_offcuts_po FOREIGN KEY (allocated_to_po_id) REFERENCES orders(id) ON DELETE SET NULL
 );
 
--- 14. Pemakaian Material Pasokan Customer per PO
-CREATE TABLE consignment_usage (
-    id INT AUTO_INCREMENT PRIMARY KEY,
-    consignment_receipt_id INT NOT NULL,
-    order_id INT NOT NULL,
-    used_quantity INT NOT NULL,
-    used_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    FOREIGN KEY (consignment_receipt_id) REFERENCES consignment_receipts(id),
-    FOREIGN KEY (order_id) REFERENCES orders(id)
-);
-
--- 15. Instruksi Kerja Pemotongan (Cutting Job)
+-- 14. Instruksi Kerja Pemotongan (Cutting Job)
 CREATE TABLE cutting_jobs (
     id INT AUTO_INCREMENT PRIMARY KEY,
     order_id INT NOT NULL,
@@ -314,7 +310,7 @@ CREATE TABLE cutting_jobs (
     FOREIGN KEY (operator_id) REFERENCES users(id)
 );
 
--- 16. Detail Pola Potong 2D (Cutting Patterns)
+-- 15. Detail Pola Potong 2D (Cutting Patterns)
 CREATE TABLE cutting_patterns (
     id INT AUTO_INCREMENT PRIMARY KEY,
     cutting_job_id INT NOT NULL,
@@ -331,10 +327,10 @@ CREATE TABLE cutting_patterns (
 );
 
 -- ============================================================================
--- KELOMPOK 4: QC, PENGIRIMAN, INVOICING, PELUNASAN, RMA & AUDIT LOG
+-- KELOMPOK 4: QC, PENGIRIMAN, INVOICING, PELUNASAN, RMA, PEMAKAIAN & AUDIT LOG
 -- ============================================================================
 
--- 17. Inspeksi QC & Sertifikasi Kelayakan Kirim
+-- 16. Inspeksi QC & Sertifikasi Kelayakan Kirim
 CREATE TABLE qc_inspections (
     id INT AUTO_INCREMENT PRIMARY KEY,
     order_id INT NOT NULL,
@@ -351,7 +347,7 @@ CREATE TABLE qc_inspections (
     FOREIGN KEY (inspector_id) REFERENCES users(id)
 );
 
--- 18. Pengiriman Bertahap (Surat Jalan)
+-- 17. Pengiriman Bertahap (Surat Jalan)
 CREATE TABLE deliveries (
     id INT AUTO_INCREMENT PRIMARY KEY,
     order_id INT NOT NULL,
@@ -367,7 +363,7 @@ CREATE TABLE deliveries (
     FOREIGN KEY (qc_inspection_id) REFERENCES qc_inspections(id)
 );
 
--- 19. Detail Item per Surat Jalan (Untuk Perhitungan Tagihan Parsial Akurat)
+-- 18. Detail Item per Surat Jalan (Untuk Perhitungan Tagihan Parsial Akurat)
 CREATE TABLE delivery_items (
     id INT AUTO_INCREMENT PRIMARY KEY,
     delivery_id INT NOT NULL,
@@ -377,7 +373,7 @@ CREATE TABLE delivery_items (
     FOREIGN KEY (order_item_id) REFERENCES order_items(id)
 );
 
--- 20. Invoicing TOP 90 Hari (Relasi 1-to-1 dengan Orders sesuai Desain Bab III)
+-- 19. Invoicing TOP 90 Hari (Relasi 1-to-1 dengan Orders)
 CREATE TABLE invoices (
     id INT AUTO_INCREMENT PRIMARY KEY,
     invoice_number VARCHAR(50) NOT NULL UNIQUE,
@@ -386,13 +382,14 @@ CREATE TABLE invoices (
     due_date DATE NOT NULL, -- Otomatis +90 hari
     total_amount DECIMAL(15,2) NOT NULL,
     paid_amount DECIMAL(15,2) DEFAULT 0.00,
+    credit_note_deduction DECIMAL(15,2) DEFAULT 0.00, -- Potongan tagihan dari Credit Note RMA
     status ENUM('unpaid', 'partially_paid', 'paid', 'overdue') DEFAULT 'unpaid',
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     FOREIGN KEY (order_id) REFERENCES orders(id)
 );
 
--- 21. Pencatatan Pelunasan Tagihan / Invoice Payments
+-- 20. Pencatatan Pelunasan Tagihan / Invoice Payments
 CREATE TABLE invoice_payments (
     id INT AUTO_INCREMENT PRIMARY KEY,
     invoice_id INT NOT NULL,
@@ -409,7 +406,7 @@ CREATE TABLE invoice_payments (
     FOREIGN KEY (verified_by) REFERENCES users(id)
 );
 
--- 22. Manajemen Retur & Klaim Cacat Produksi (RMA Engine)
+-- 21. Manajemen Retur & Klaim Cacat Produksi (RMA Engine)
 CREATE TABLE rma_requests (
     id INT AUTO_INCREMENT PRIMARY KEY,
     rma_number VARCHAR(50) NOT NULL UNIQUE,
@@ -421,11 +418,33 @@ CREATE TABLE rma_requests (
     claim_reason TEXT NOT NULL,
     verification_status ENUM('pending', 'verified', 'rejected') DEFAULT 'pending',
     action_type ENUM('replacement', 'credit_note') NULL,
+    resolution_type ENUM('replacement', 'credit_note', 'rework_resize') NULL,
+    material_source ENUM('customer_consignment', 'internal_offcut', 'company_expense', 'none') DEFAULT 'none',
     credit_note_amount DECIMAL(15,2) DEFAULT 0.00,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     FOREIGN KEY (order_id) REFERENCES orders(id),
     FOREIGN KEY (delivery_id) REFERENCES deliveries(id),
     FOREIGN KEY (customer_id) REFERENCES customers(id)
+);
+
+-- Tambahkan Foreign Key offcuts.allocated_to_rma_id setelah rma_requests terbuat
+ALTER TABLE offcuts
+    ADD CONSTRAINT fk_offcuts_rma FOREIGN KEY (allocated_to_rma_id) REFERENCES rma_requests(id) ON DELETE SET NULL;
+
+-- 22. Pemakaian Material Pasokan Customer per PO / RMA
+CREATE TABLE consignment_usage (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    consignment_receipt_id INT NOT NULL,
+    order_id INT NOT NULL,
+    used_quantity INT NOT NULL,
+    usage_type ENUM('regular_po', 'rma_replacement') DEFAULT 'regular_po', -- regular_po | pengganti klaim RMA
+    cutting_job_id INT NULL,
+    rma_request_id INT NULL,
+    used_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (consignment_receipt_id) REFERENCES consignment_receipts(id),
+    FOREIGN KEY (order_id) REFERENCES orders(id),
+    CONSTRAINT fk_consignment_usage_cutting FOREIGN KEY (cutting_job_id) REFERENCES cutting_jobs(id) ON DELETE SET NULL,
+    CONSTRAINT fk_consignment_usage_rma FOREIGN KEY (rma_request_id) REFERENCES rma_requests(id) ON DELETE SET NULL
 );
 
 -- 23. Portal Live PO Tracking Logs

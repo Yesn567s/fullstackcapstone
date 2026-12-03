@@ -136,7 +136,12 @@ INSERT INTO orders (
     -- PO 9 (Hari Ini 2026-12-04): Negotiating Customer Review (Admin baru kirim counter-offer)
     (9, 'ORD-2026-1202', 3, 'PO-ERM-025', '2026-12-04', 90, 29500000.00, 40.00, '/uploads/drawings/DRW-ERM-025.pdf', 2, NULL, NULL, 'Penyesuaian harga karena profil alur groove khusus.', 'negotiating_customer_review', '2026-12-04 08:10:00'),
     -- PO 10 (Hari Ini 2026-12-04): Negotiating Admin Review (Baru diajukan customer pagi ini)
-    (10, 'ORD-2026-1203', 1, 'PO-KFN-105', '2026-12-04', 90, 62500000.00, 30.00, '/uploads/drawings/DRW-KFN-105.pdf', 1, NULL, NULL, 'Pengajuan baru pagi ini 500 unit standar 450x380x140mm.', 'negotiating_admin_review', '2026-12-04 09:30:00');
+    (10, 'ORD-2026-1203', 1, 'PO-KFN-105', '2026-12-04', 90, 62500000.00, 30.00, '/uploads/drawings/DRW-KFN-105.pdf', 1, NULL, NULL, 'Pengajuan baru pagi ini 500 unit standar 450x380x140mm.', 'negotiating_admin_review', '2026-12-04 09:30:00'),
+    -- PO 11 (Showcase Material Shortage): waiting_for_material — saldo konsinyasi Sengon kurang 18 lembar
+    (11, 'ORD-2026-1204', 4, 'PO-MJA-004', '2026-12-03', 0, 24000000.00, 100.00, '/uploads/drawings/DRW-MJA-004.pdf', 1, '2026-12-03 15:00:00', 'customer', 'Batch tambahan 200 unit; saldo konsinyasi bahan belum cukup untuk full produksi.', 'waiting_for_material', '2026-12-03 13:40:00');
+UPDATE orders SET material_shortage_sheets = 18,
+  material_shortage_note = 'LVB Sengon Lokal 12mm: kurang 18 lembar (butuh 58, saldo konsinyasi 40).'
+WHERE id = 11;
 
 -- ============================================================================
 -- 6. DETAIL ITEM LACI PER PESANAN (ORDER ITEMS)
@@ -152,7 +157,8 @@ INSERT INTO order_items (id, order_id, material_id, drawer_type_code, finished_l
     (8, 7, 5, 'DRW-LKL-400', 400.00, 350.00, 130.00, 150, 105000.00),
     (9, 8, 1, 'DRW-STD-500', 500.00, 400.00, 160.00, 350, 130000.00),
     (10, 9, 4, 'DRW-INT-450', 450.00, 380.00, 140.00, 250, 118000.00),
-    (11, 10, 1, 'DRW-STD-450', 450.00, 380.00, 140.00, 500, 125000.00);
+    (11, 10, 1, 'DRW-STD-450', 450.00, 380.00, 140.00, 500, 125000.00),
+    (12, 11, 5, 'DRW-LKL-400', 400.00, 350.00, 130.00, 200, 120000.00);
 
 -- ============================================================================
 -- 7. RIWAYAT NEGOSIASI MULTI-RONDE (NEGOTIATIONS & NEGOTIATION ITEMS)
@@ -273,15 +279,25 @@ INSERT INTO offcuts (id, material_id, customer_id, length_mm, width_mm, grain_or
     (2, 3, 2, 1320.00, 410.00, 'lengthwise', 'available', 'RAK-B2', '2026-09-14 16:20:00'),
     (3, 1, 1, 980.00, 290.00, 'lengthwise', 'available', 'RAK-A3', '2026-10-20 14:40:00'),
     (4, 3, 2, 1210.00, 380.00, 'lengthwise', 'reserved', 'RAK-B1', '2026-11-12 11:30:00'),
-    (5, 1, 1, 860.00, 250.00, 'lengthwise', 'available', 'RAK-A2', '2026-12-04 08:50:00');
+    (5, 1, 1, 860.00, 250.00, 'lengthwise', 'available', 'RAK-A2', '2026-12-04 08:50:00'),
+    -- Offcut hasil split/resize kecil (showcase split cleat/support/corner)
+    (6, 1, 1, 600.00, 80.00, 'any', 'available', 'RAK-A2-SPLIT', '2026-12-04 09:10:00'),
+    (7, 1, 1, 400.00, 60.00, 'any', 'available', 'RAK-A2-SPLIT', '2026-12-04 09:10:00'),
+    (8, 1, 1, 300.00, 50.00, 'any', 'available', 'RAK-A2-SPLIT', '2026-12-04 09:10:00'),
+    -- Offcut dikunci sebagai bahan replacement RMA-2026-003 (PO 3, customer ERM)
+    (9, 4, 3, 1100.00, 320.00, 'lengthwise', 'reserved', 'RAK-C1', '2026-11-21 10:00:00');
 
-INSERT INTO consignment_usage (id, consignment_receipt_id, order_id, used_quantity, used_at) VALUES
-    (1, 1, 1, 35, '2026-09-05 08:30:00'),
-    (2, 2, 1, 25, '2026-09-05 08:35:00'),
-    (3, 3, 2, 30, '2026-09-12 09:00:00'),
-    (4, 4, 3, 25, '2026-09-03 10:00:00'),
-    (5, 1, 4, 60, '2026-10-18 08:30:00'),
-    (6, 3, 5, 40, '2026-11-08 09:15:00');
+UPDATE offcuts SET allocated_to_rma_id = 3 WHERE id = 9;
+
+INSERT INTO consignment_usage (id, consignment_receipt_id, order_id, used_quantity, usage_type, rma_request_id, used_at) VALUES
+    (1, 1, 1, 35, 'regular_po', NULL, '2026-09-05 08:30:00'),
+    (2, 2, 1, 25, 'regular_po', NULL, '2026-09-05 08:35:00'),
+    (3, 3, 2, 30, 'regular_po', NULL, '2026-09-12 09:00:00'),
+    (4, 4, 3, 25, 'regular_po', NULL, '2026-09-03 10:00:00'),
+    (5, 1, 4, 60, 'regular_po', NULL, '2026-10-18 08:30:00'),
+    (6, 3, 5, 40, 'regular_po', NULL, '2026-11-08 09:15:00'),
+    -- Pemakaian konsinyasi untuk pengganti klaim RMA (usage_type rma_replacement)
+    (7, 4, 3, 3, 'rma_replacement', 3, '2026-11-22 09:30:00');
 
 -- ============================================================================
 -- 12. CUTTING JOBS & CUTTING PATTERNS 2D (TERMASUK JOB AKTIF & PENDING HARI INI)
@@ -346,6 +362,11 @@ INSERT INTO invoices (id, invoice_number, order_id, invoice_date, due_date, tota
     -- Tagihan parsial 500 unit terkirim (Rp 62.500.000), baru terpotong DP Rp 30.000.000
     (4, 'INV-2026-1101', 4, '2026-11-12', '2027-02-10', 62500000.00, 30000000.00, 'partially_paid', '2026-11-12 16:30:00');
 
+-- Showcase Credit Note Deduction: PO 3 (overdue) terpotong Credit Note RMA-2026-003 (3 × Rp 110.000)
+UPDATE invoices SET credit_note_deduction = 330000.00 WHERE order_id = 3;
+-- Showcase lunas via credit note penuh: PO 2 sudah paid, deduction dicatat historis (RMA-2026-001)
+UPDATE invoices SET credit_note_deduction = 1500000.00 WHERE order_id = 2;
+
 INSERT INTO invoice_payments (id, invoice_id, payment_number, payment_date, amount_paid, payment_method, payment_proof_url, verification_status, verified_by, notes, created_at) VALUES
     (1, 1, 'PAY-2026-0901', '2026-09-04', 23100000.00, 'bank_transfer', '/uploads/dp/dp_ord1.jpg', 'verified', 2, 'Alokasi DP 30% terverifikasi.', '2026-09-04 16:00:00'),
     (2, 1, 'PAY-2026-1005', '2026-10-28', 53900000.00, 'bank_transfer', '/uploads/payments/pay_inv1_final.jpg', 'verified', 2, 'Pelunasan lebih awal sebelum jatuh tempo TOP 90.', '2026-10-28 11:20:00'),
@@ -358,10 +379,14 @@ INSERT INTO invoice_payments (id, invoice_id, payment_number, payment_date, amou
 -- ============================================================================
 -- 15. KLAIM RETUR & CACAT PRODUKSI (RMA ENGINE)
 -- ============================================================================
-INSERT INTO rma_requests (id, rma_number, order_id, delivery_id, customer_id, request_date, proof_media_url, claim_reason, verification_status, action_type, credit_note_amount) VALUES
-    (1, 'RMA-2026-001', 2, 3, 2, '2026-09-22 10:15:00', '/uploads/rma/rma_001_dovetail.mp4', '10 unit panel samping mengalami gompal pada sudut sambungan dovetail.', 'verified', 'credit_note', 1500000.00),
+INSERT INTO rma_requests (id, rma_number, order_id, delivery_id, customer_id, request_date, proof_media_url, claim_reason, verification_status, action_type, credit_note_amount, resolution_type, material_source) VALUES
+    (1, 'RMA-2026-001', 2, 3, 2, '2026-09-22 10:15:00', '/uploads/rma/rma_001_dovetail.mp4', '10 unit panel samping mengalami gompal pada sudut sambungan dovetail.', 'verified', 'credit_note', 1500000.00, 'credit_note', 'none'),
     -- Klaim baru masuk hari ini (2026-12-04) menunggu keputusan Admin
-    (2, 'RMA-2026-002', 4, 5, 1, '2026-12-04 08:40:00', '/uploads/rma/rma_002_groove.jpg', '5 unit alur bottom base kurang dalam 1mm sehingga alas sulit masuk.', 'pending', NULL, 0.00);
+    (2, 'RMA-2026-002', 4, 5, 1, '2026-12-04 08:40:00', '/uploads/rma/rma_002_groove.jpg', '5 unit alur bottom base kurang dalam 1mm sehingga alas sulit masuk.', 'pending', NULL, 0.00, NULL, 'none'),
+    -- Showcase RMA replacement via offcut internal (sudah selesai, job rework tersedia)
+    (3, 'RMA-2026-003', 3, 4, 3, '2026-11-20 09:50:00', '/uploads/rma/rma_003_side.jpg', '[defect_quantity: 3] 3 unit side panel tergores permukaan saat packing.', 'verified', 'replacement', 0.00, 'replacement', 'internal_offcut'),
+    -- Showcase RMA replacement tanggungan pabrik (konsinyasi customer habis)
+    (4, 'RMA-2026-004', 4, 5, 1, '2026-12-03 14:25:00', '/uploads/rma/rma_004_corner.jpg', '[defect_quantity: 2] 2 unit corner dovetail pecah saat pengiriman kloter 1.', 'verified', 'replacement', 0.00, 'replacement', 'company_expense');
 
 -- ============================================================================
 -- 16. LIVE PO TRACKING LOGS & OPERATOR ACTIVITY LOGS
@@ -380,7 +405,10 @@ INSERT INTO po_tracking_logs (id, order_id, stage, affected_quantity, status_des
     (11, 7, 'Contract_Signed', 150, 'Kontrak ditandatangani, menunggu verifikasi DP 100%.', 8, '2026-11-27 16:30:00', TRUE, TRUE),
     (12, 8, 'Quote_Agreed', 350, 'Harga sepakat, menunggu tanda tangan kontrak digital.', 5, '2026-12-03 14:20:00', TRUE, TRUE),
     (13, 9, 'Counter_Offer', 250, 'Admin mengirim penawaran balik Ronde 2.', 1, '2026-12-04 09:05:00', TRUE, TRUE),
-    (14, 10, 'Offer_Submitted', 500, 'Pengajuan PO baru & penawaran awal dikirim customer.', 5, '2026-12-04 09:30:00', TRUE, TRUE);
+    (14, 10, 'Offer_Submitted', 500, 'Pengajuan PO baru & penawaran awal dikirim customer.', 5, '2026-12-04 09:30:00', TRUE, TRUE),
+    (15, 11, 'PO_Created', 200, 'PO ditandai waiting_for_material. Kekurangan bahan: LVB Sengon Lokal 12mm kurang 18 lembar. Menunggu pengiriman bahan susulan dari Customer.', 2, '2026-12-04 08:20:00', TRUE, TRUE),
+    (16, 3, 'QC_Inspection', 3, 'Klaim RMA-2026-003 diselesaikan dengan Replacement (sumber bahan: internal_offcut).', 2, '2026-11-22 09:35:00', TRUE, TRUE),
+    (17, 4, 'QC_Inspection', 2, 'Klaim RMA-2026-004 diselesaikan dengan Replacement (sumber bahan: company_expense).', 2, '2026-12-03 15:10:00', TRUE, TRUE);
 
 INSERT INTO activity_logs (id, user_id, order_id, action_type, module_name, reference_id, description, ip_address, created_at) VALUES
     (1, 3, 1, 'FINISH_CUTTING', 'cutting_jobs', 1, 'Menyelesaikan JOB-2026-0901-A (Yield 88.40%, Waste 11.60%).', '192.168.1.21', '2026-09-06 15:30:00'),

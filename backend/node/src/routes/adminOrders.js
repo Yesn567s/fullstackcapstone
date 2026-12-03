@@ -73,4 +73,22 @@ router.patch(
   ctrl.verifyDpPayment,
 );
 
+// --- Material Shortage & Top-Up ---
+const shortageCtrl = require("../controllers/materialShortageController");
+const topUpSchema = Joi.object({
+  material_id: Joi.number().integer().positive().required(),
+  quantity: Joi.number().integer().min(1).max(100000).required(),
+  receipt_number: Joi.string().trim().max(50).allow("", null).default(""),
+  notes: Joi.string().trim().max(500).allow("", null).default(""),
+}).unknown(false);
+
+router.get("/:id/material-check", shortageCtrl.checkMaterial);
+router.get("/:id/material-shortage-report", shortageCtrl.shortageReport);
+router.post("/:id/mark-waiting-material", shortageCtrl.markWaiting);
+router.post(
+  "/:id/material-topup",
+  validateBody(topUpSchema, "Data bahan susulan tidak valid (material_id & quantity wajib)."),
+  shortageCtrl.topUp,
+);
+
 module.exports = router;

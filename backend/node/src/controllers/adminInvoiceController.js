@@ -5,8 +5,8 @@ async function listInvoices(req, res) {
   try {
     const [rows] = await db.execute(
       `SELECT i.id, i.invoice_number, i.order_id, i.invoice_date, i.due_date,
-              i.total_amount, i.paid_amount,
-              GREATEST(i.total_amount - i.paid_amount, 0) AS remaining_amount,
+              i.total_amount, i.paid_amount, i.credit_note_deduction,
+              GREATEST(i.total_amount - i.paid_amount - i.credit_note_deduction, 0) AS remaining_amount,
               CASE
                 WHEN i.status IN ('unpaid', 'partially_paid')
                   AND i.due_date < CURDATE() THEN 'overdue'
@@ -28,14 +28,14 @@ async function listInvoices(req, res) {
       `SELECT
          COALESCE(SUM(
            CASE WHEN i.status IN ('unpaid', 'partially_paid', 'overdue')
-             THEN GREATEST(i.total_amount - i.paid_amount, 0)
+             THEN GREATEST(i.total_amount - i.paid_amount - i.credit_note_deduction, 0)
              ELSE 0 END
          ), 0) AS active_receivables,
          COALESCE(SUM(
            CASE WHEN i.status IN ('unpaid', 'partially_paid')
              AND i.due_date BETWEEN CURDATE()
                AND DATE_ADD(CURDATE(), INTERVAL 30 DAY)
-             THEN GREATEST(i.total_amount - i.paid_amount, 0)
+             THEN GREATEST(i.total_amount - i.paid_amount - i.credit_note_deduction, 0)
              ELSE 0 END
          ), 0) AS due_in_30_days,
          (SELECT COALESCE(SUM(ip.amount_paid), 0)
@@ -243,7 +243,9 @@ async function recordPayment(req, res) {
     }
 
     const remaining =
-      Number(invoice.total_amount) - Number(invoice.paid_amount);
+      Number(invoice.total_amount) -
+      Number(invoice.paid_amount) -
+      Number(invoice.credit_note_deduction || 0);
     if (remaining <= 0) {
       await connection.rollback();
       transactionStarted = false;
@@ -268,8 +270,11 @@ async function recordPayment(req, res) {
       date: paymentDate,
     });
     const newPaidAmount = Number(invoice.paid_amount) + amountPaid;
-    const nextStatus =
-      newPaidAmount >= Number(invoice.total_amount) ? "paid" : "partially_paid";
+    const netOutstanding =
+      Number(invoice.total_amount) -
+      newPaidAmount -
+      Number(invoice.credit_note_deduction || 0);
+    const nextStatus = netOutstanding <= 0 ? "paid" : "partially_paid";
 
     await connection.execute(
       `INSERT INTO invoice_payments (
@@ -300,7 +305,7 @@ async function recordPayment(req, res) {
         invoice_id: invoiceId,
         payment_number: paymentNumber,
         paid_amount: newPaidAmount,
-        remaining_amount: Number(invoice.total_amount) - newPaidAmount,
+        remaining_amount: netOutstanding,
         status: nextStatus,
       },
     });

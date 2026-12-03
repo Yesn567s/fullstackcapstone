@@ -405,6 +405,28 @@ async function hydrateBuyerData() {
     const activeOrders = orders.filter(
       (o) => !["completed", "cancelled"].includes(o.status),
     );
+    // Banner peringatan kekurangan bahan (PO waiting_for_material).
+    const shortages = Array.isArray(dash.material_shortages) ? dash.material_shortages : [];
+    const bannerAnchor = document.getElementById("buyerConsignmentList");
+    if (shortages.length && bannerAnchor) {
+      const banner = document.createElement("div");
+      banner.id = "materialShortageBanner";
+      banner.style.cssText =
+        "background:#fef2f2;border:1.5px solid #ef4444;border-radius:10px;padding:1rem;margin-bottom:1rem;";
+      banner.innerHTML = shortages
+        .map(
+          (s) => `
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:1rem;flex-wrap:wrap;">
+            <div>
+              <strong style="color:#b91c1c;">⚠ PO ${escHtml(s.po_number || s.order_number)} menunggu bahan susulan</strong>
+              <div style="font-size:0.8rem;color:#7f1d1d;">Kekurangan ${Number(s.material_shortage_sheets || 0).toLocaleString("id-ID")} lembar — ${escHtml(s.material_shortage_note || "saldo konsinyasi kurang")}</div>
+            </div>
+            <a href="/api/admin/orders/${s.id}/material-shortage-report" target="_blank" rel="noopener" style="background:#b91c1c;color:#fff;text-decoration:none;border-radius:8px;padding:0.5rem 0.9rem;font-weight:700;font-size:0.78rem;">Unduh Bukti Potong 2D</a>
+          </div>`,
+        )
+        .join("");
+      bannerAnchor.parentElement.insertBefore(banner, bannerAnchor);
+    }
     const totalActiveUnits = activeOrders.reduce(
       (sum, o) => sum + Number(o.total_units || 0),
       0,
@@ -1970,11 +1992,15 @@ function initRMAManager() {
             <td>-</td>
             <td>${escHtml(r.action_type || "-")}</td>
             <td><span class="status-pill ${r.verification_status === "verified" ? "status-completed" : r.verification_status === "rejected" ? "status-dp-pending" : "status-ready"}">${
-              r.verification_status === "verified"
-                ? "Di-acknowledge Admin (Kirim Balik / Rework)"
-                : r.verification_status === "rejected"
-                  ? "Ditolak"
-                  : "Menunggu Review Admin"
+              r.resolution_type === "credit_note"
+                ? `Credit Note — potongan tagihan ${formatRupiah(r.credit_note_amount)}`
+                : r.resolution_type === "replacement"
+                  ? `Barang Pengganti dikirim (bahan: ${r.material_source === "internal_offcut" ? "offcut pabrik" : r.material_source === "customer_consignment" ? "konsinyasi Anda" : "tanggungan pabrik"})`
+                  : r.verification_status === "verified"
+                    ? "Di-acknowledge Admin (Kirim Balik / Rework)"
+                    : r.verification_status === "rejected"
+                      ? "Ditolak"
+                      : "Menunggu Review Admin"
             }</span></td>
             <td><span style="font-size:0.7rem;font-weight:700;color:var(--wood-primary);">${escHtml(r.action_type || "-")}</span></td>
             <td><span class="status-pill ${r.verification_status === "verified" ? "status-completed" : "status-ready"}">${escHtml(r.verification_status)}</span></td>
