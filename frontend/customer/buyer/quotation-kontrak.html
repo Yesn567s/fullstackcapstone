@@ -101,49 +101,49 @@
       </header>
 
       <div class="buyer-page-content">
-        <!-- Stepper -->
-        <div class="mto-workflow-stepper">
+        <!-- Stepper (dinamis via renderMtoStepper di buyer.js) -->
+        <div class="mto-workflow-stepper" id="mtoWorkflowStepper">
           <div class="stepper-header">
             <div class="stepper-title">
-              <span>Alur Pemesanan MTO — Langkah 2 &amp; 3 dari 8</span>
+              <span id="stepperHeaderText">Alur Pemesanan MTO — Langkah 1 dari 8</span>
             </div>
-            <span style="font-size: 0.72rem; color: var(--wood-primary); font-weight: 700;">Quotation &bull; Legal Lock-in &bull; DP 30% TOP 90 Hari</span>
+            <span id="stepperSubtitle" style="font-size: 0.72rem; color: var(--wood-primary); font-weight: 700;">Pilih PO untuk melihat progres</span>
           </div>
-          <div class="stepper-track">
+          <div class="stepper-track" id="stepperTrack">
             <div class="stepper-progress-line">
-              <div class="stepper-progress-fill" style="width: 37%;"></div>
+              <div class="stepper-progress-fill" id="stepperProgressFill" style="width: 0%;"></div>
             </div>
-            <a href="pengajuan-po.html" class="stepper-step completed">
-              <div class="step-node">✓</div>
+            <a href="pengajuan-po.html" class="stepper-step">
+              <div class="step-node">1</div>
               <span class="step-label">1. Pengajuan &amp; Drawing</span>
             </a>
-            <div class="stepper-step active">
+            <div class="stepper-step">
               <div class="step-node">2</div>
-              <span class="step-label">2. Quotation &amp; Kontrak</span>
+              <span class="step-label">2. Negosiasi Harga</span>
             </div>
-            <div class="stepper-step active">
+            <div class="stepper-step">
               <div class="step-node">3</div>
-              <span class="step-label">3. Verifikasi DP</span>
+              <span class="step-label">3. Kontrak Digital</span>
             </div>
             <div class="stepper-step">
               <div class="step-node">4</div>
-              <span class="step-label">4. Konsinyasi Bahan</span>
+              <span class="step-label">4. DP &amp; Bahan Baku</span>
             </div>
             <div class="stepper-step">
               <div class="step-node">5</div>
-              <span class="step-label">5. Live PO Tracking</span>
+              <span class="step-label">5. Produksi &amp; QC</span>
             </div>
             <div class="stepper-step">
               <div class="step-node">6</div>
-              <span class="step-label">6. Kirim &amp; Invoice</span>
+              <span class="step-label">6. Terima Barang</span>
             </div>
             <div class="stepper-step">
               <div class="step-node">7</div>
-              <span class="step-label">7. Pelunasan TOP 90</span>
+              <span class="step-label">7. Cek &amp; Klaim RMA</span>
             </div>
             <div class="stepper-step">
               <div class="step-node">8</div>
-              <span class="step-label">8. Klaim RMA</span>
+              <span class="step-label">8. Invoice &amp; TOP 90</span>
             </div>
           </div>
         </div>

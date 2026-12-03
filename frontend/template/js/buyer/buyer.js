@@ -530,6 +530,105 @@ async function hydrateBuyerData() {
 }
 
 // ----------------------------------------------------------------------------
+// 1b. MTO Workflow Stepper — render dinamis berdasarkan order.status
+// ----------------------------------------------------------------------------
+const MTO_STEP_LABELS = [
+  "1. Pengajuan & Drawing",
+  "2. Negosiasi Harga",
+  "3. Kontrak Digital",
+  "4. DP & Bahan Baku",
+  "5. Produksi & QC",
+  "6. Terima Barang",
+  "7. Cek & Klaim RMA",
+  "8. Invoice & TOP 90",
+];
+
+function resolveMtoStepperState(order, contextData = {}) {
+  const status = order?.status || "draft";
+  const pendingRmaCount = Number(contextData.pending_rma_count || 0);
+  const invoiceStatus = contextData.invoice?.status || null;
+
+  let currentStep = 1;
+  let completedSteps = 0;
+
+  if (["negotiating_admin_review", "negotiating_customer_review"].includes(status)) {
+    currentStep = 2;
+    completedSteps = 1;
+  } else if (status === "quote_agreed") {
+    currentStep = 3;
+    completedSteps = 2;
+  } else if (["contract_signed", "dp_pending"].includes(status)) {
+    currentStep = 4;
+    completedSteps = 3;
+  } else if (["ready_for_production", "in_production"].includes(status)) {
+    currentStep = 5;
+    completedSteps = 4;
+  } else if (status === "partially_shipped") {
+    currentStep = 6;
+    completedSteps = 5;
+  } else if (status === "completed") {
+    if (pendingRmaCount > 0) {
+      currentStep = 7;
+      completedSteps = 6;
+    } else if (invoiceStatus && invoiceStatus !== "paid") {
+      currentStep = 8;
+      completedSteps = 7;
+    } else {
+      currentStep = 8;
+      completedSteps = 8;
+    }
+  }
+
+  const progressPercent = ((currentStep - 1) / 7) * 100;
+  const isFullyComplete = completedSteps >= 8;
+  const headerText = isFullyComplete
+    ? "Alur Pemesanan MTO — Selesai (8 dari 8)"
+    : `Alur Pemesanan MTO — Langkah ${currentStep} dari 8`;
+
+  return { currentStep, completedSteps, progressPercent, isFullyComplete, headerText };
+}
+
+function renderMtoStepper(order, contextData = {}) {
+  const track = document.getElementById("stepperTrack");
+  const headerTextEl = document.getElementById("stepperHeaderText");
+  const subtitleEl = document.getElementById("stepperSubtitle");
+  const progressFill = document.getElementById("stepperProgressFill");
+  if (!track) return;
+
+  const state = resolveMtoStepperState(order, contextData);
+
+  // Sinkronkan node langkah: completed = centang, active = nomor tebal, upcoming = abu.
+  track.querySelectorAll(".stepper-step").forEach((stepEl, index) => {
+    const stepNo = index + 1;
+    const node = stepEl.querySelector(".step-node");
+    if (!node) return;
+    stepEl.classList.toggle("completed", stepNo <= state.completedSteps);
+    stepEl.classList.toggle("active", stepNo === state.currentStep && !state.isFullyComplete);
+    node.textContent = stepNo <= state.completedSteps ? "✓" : String(stepNo);
+  });
+
+  if (progressFill) progressFill.style.width = `${state.progressPercent}%`;
+  if (headerTextEl) headerTextEl.textContent = state.headerText;
+
+  if (subtitleEl) {
+    if (!order) {
+      subtitleEl.textContent = "Belum ada PO aktif — ajukan pesanan baru";
+    } else {
+      const poLabel = order.po_number && order.po_number !== order.order_number
+        ? `${order.po_number} (${order.order_number})`
+        : order.order_number;
+      const dpPercent = Number(
+        contextData.required_dp_percent ?? order.required_dp_percent ?? 0,
+      );
+      const topDays = Number(order.top_days ?? 0);
+      const termLabel = topDays > 0 ? `TOP ${topDays} Hari` : "Pembayaran Penuh di Muka";
+      const dpLabel = dpPercent > 0 ? `DP ${dpPercent}%` : "Tanpa DP";
+      subtitleEl.textContent = `${poLabel} • ${dpLabel} • ${termLabel}`;
+    }
+  }
+}
+
+// ----------------------------------------------------------------------------
 // 2. Real-Time Dimension & Sheet Requirement Calculator (Tahap 1)
 // ----------------------------------------------------------------------------
 // Konstanta pabrik: Kerf 3 mm, sambungan Dovetail 4 mm, papan standar 1220x2440 mm.
@@ -689,6 +788,11 @@ function initFormSubmissions() {
   const fileNameDisplay = document.getElementById("fileNameDisplay");
   const matSelect = document.getElementById("calcMaterial");
 
+  // Halaman pengajuan: stepper default ke langkah 1 (draft, tanpa order aktif).
+  if (document.getElementById("mtoWorkflowStepper")) {
+    renderMtoStepper(null);
+  }
+
   let selectedDrawingFile = null;
 
   if (fileDropZone && fileInput) {
@@ -813,6 +917,7 @@ function initFormSubmissions() {
         });
 
         const createdOrderNumber = res.data?.order_number || "";
+        renderMtoStepper({ status: "negotiating_admin_review", order_number: createdOrderNumber });
         showToast(
           `Pesanan [${createdOrderNumber}] berhasil diajukan! Mengalihkan ke menu Quotation...`,
         );
@@ -990,6 +1095,10 @@ function initQuotationContractPage() {
         dpPercent,
         requiredDpAmount,
       };
+
+      renderMtoStepper(order, {
+        required_dp_percent: dpPercent,
+      });
 
       // 1. Status badge
       const meta = getOrderStatusMeta(order.status);
@@ -1425,6 +1534,10 @@ function initConsignmentTracking() {
       const json = await apiRequest(`/api/customer/orders/${orderId}/tracking`);
       const { order, timeline = [], deliveries = [], qc_passed: qcPassed = false, invoice = null } = json.data || {};
       renderAcceptanceBox(json.data);
+      renderMtoStepper(order, {
+        pending_rma_count: json.data.pending_rma_count,
+        invoice,
+      });
       if (summaryEl && order) {
         const meta = getOrderStatusMeta(order.status);
         summaryEl.innerHTML = `No. PO: <strong>${escHtml(order.order_number)}</strong> &bull; Status: <strong>${escHtml(meta.label)}</strong>`;
