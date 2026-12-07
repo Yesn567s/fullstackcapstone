@@ -391,6 +391,69 @@ document.addEventListener("DOMContentLoaded", () => {
         }
 
         ${
+          order.invoice || (Array.isArray(order.invoice_payments) && order.invoice_payments.length)
+            ? (() => {
+                const inv = order.invoice;
+                const invPays = Array.isArray(order.invoice_payments) ? order.invoice_payments : [];
+                const remainingInv = inv
+                  ? Math.max(Number(inv.total_amount || 0) - Number(inv.paid_amount || 0) - Number(inv.credit_note_deduction || 0), 0)
+                  : 0;
+                return `
+          <div style="border: 1.5px solid #059669; background: #ecfdf5; border-radius: 10px; padding: 1rem;">
+            <h3 style="margin: 0 0 0.5rem; font-size: 0.92rem; color: #065f46;">
+              Pelunasan Tagihan / Invoice ${inv ? `(${esc(inv.invoice_number)} — ${esc(inv.status)})` : ""}
+            </h3>
+            ${
+              inv
+                ? `<div style="font-size: 0.85rem; margin-bottom: 0.5rem;">
+                     Total: <strong>${formatRupiah(inv.total_amount)}</strong> |
+                     Dibayar: <strong>${formatRupiah(inv.paid_amount)}</strong> |
+                     Sisa: <strong>${formatRupiah(remainingInv)}</strong>
+                   </div>`
+                : ""
+            }
+            ${
+              invPays.length
+                ? invPays
+                    .map(
+                      (p) => `
+                  <div style="background: #ffffff; border: 1px solid #a7f3d0; border-radius: 8px; padding: 0.75rem; margin-top: 0.5rem; font-size: 0.84rem;">
+                    <div style="display: flex; justify-content: space-between; flex-wrap: wrap; gap: 0.35rem;">
+                      <strong>${esc(p.payment_number)} — ${formatRupiah(p.amount_paid)}</strong>
+                      <span style="font-weight: 700; color: ${p.verification_status === "verified" ? "#059669" : p.verification_status === "rejected" ? "#dc2626" : "#d97706"};">
+                        ${esc(p.verification_status).toUpperCase()}
+                      </span>
+                    </div>
+                    <div style="color: #475569; margin-top: 0.25rem;">
+                      Tanggal: ${formatDate(p.payment_date)} | Metode: ${esc(p.payment_method || "-")}
+                      ${p.notes ? `<br>Catatan: ${esc(p.notes)}` : ""}
+                    </div>
+                    ${
+                      p.payment_proof_url
+                        ? `<div style="margin-top: 0.45rem;"><a href="${esc(toFileUrl(p.payment_proof_url))}" target="_blank" rel="noopener" style="color: #1d4ed8; font-weight: 700;">Lihat Bukti Transfer Pelunasan &rarr;</a></div>`
+                        : ""
+                    }
+                    ${
+                      p.verification_status === "pending"
+                        ? `<div style="display: flex; gap: 0.55rem; margin-top: 0.6rem;">
+                             <button type="button" data-verify-inv-pay="${Number(p.id)}" style="flex: 1; background: #059669; color: #fff; border: none; border-radius: 8px; padding: 0.55rem; font-weight: 700; cursor: pointer;">✓ Verifikasi Pelunasan</button>
+                             <button type="button" data-reject-inv-pay="${Number(p.id)}" style="flex: 1; background: #dc2626; color: #fff; border: none; border-radius: 8px; padding: 0.55rem; font-weight: 700; cursor: pointer;">✕ Tolak Bukti</button>
+                           </div>`
+                        : ""
+                    }
+                  </div>
+                `,
+                    )
+                    .join("")
+                : '<div style="font-size: 0.84rem; color: #047857;">Belum ada bukti pembayaran pelunasan yang diunggah customer.</div>'
+            }
+          </div>
+        `;
+              })()
+            : ""
+        }
+
+        ${
           Array.isArray(order.site_visits) && order.site_visits.length
             ? `
           <div style="border: 1px solid #10b981; background: #ecfdf5; border-radius: 10px; padding: 1rem;">
@@ -517,6 +580,66 @@ document.addEventListener("DOMContentLoaded", () => {
               closeModal();
               await loadOrders();
             },
+          });
+        });
+
+      modalBody
+        .querySelectorAll("button[data-verify-inv-pay]")
+        .forEach((btn) => {
+          btn.addEventListener("click", async () => {
+            const paymentId = Number(btn.dataset.verifyInvPay);
+            btn.disabled = true;
+            try {
+              const res = await request(
+                `/api/admin/invoices/payments/${paymentId}/verify`,
+                {
+                  method: "PATCH",
+                  body: JSON.stringify({ action: "verify", rejection_notes: "" }),
+                },
+              );
+              notify(res.message || "Bukti pelunasan berhasil diverifikasi.");
+              await openOrderDetail(order.id);
+              await loadOrders();
+            } catch (err) {
+              btn.disabled = false;
+              notify(err.message);
+            }
+          });
+        });
+
+      modalBody
+        .querySelectorAll("button[data-reject-inv-pay]")
+        .forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const paymentId = Number(btn.dataset.rejectInvPay);
+            if (typeof window.openRejectionModal !== "function") {
+              notify("Modal penolakan tidak tersedia.");
+              return;
+            }
+            window.openRejectionModal({
+              title: "Tolak Bukti Pelunasan Invoice",
+              subtitle: `Masukkan alasan penolakan bukti transfer pelunasan untuk PO ${order.order_number}.`,
+              quickReasons: [
+                "Nominal transfer tidak sesuai",
+                "Bukti transfer buram/tidak terbaca",
+                "Rekening tujuan salah",
+              ],
+              onConfirm: async (rejectionNotes) => {
+                const res = await request(
+                  `/api/admin/invoices/payments/${paymentId}/verify`,
+                  {
+                    method: "PATCH",
+                    body: JSON.stringify({
+                      action: "reject",
+                      rejection_notes: rejectionNotes,
+                    }),
+                  },
+                );
+                notify(res.message || "Bukti pelunasan ditolak.");
+                await openOrderDetail(order.id);
+                await loadOrders();
+              },
+            });
           });
         });
 

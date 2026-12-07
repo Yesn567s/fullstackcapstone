@@ -160,6 +160,23 @@
         font-weight: 600;
         margin-top: 0.35rem;
       }
+      .op-field input.op-locked-datetime,
+      .op-field input[type="date"].op-locked-datetime,
+      .op-field input[type="datetime-local"].op-locked-datetime {
+        background: #f1f5f9;
+        color: #475569;
+        border-color: #cbd5e1;
+        pointer-events: none;
+        user-select: none;
+        cursor: not-allowed;
+      }
+      .op-system-time-hint {
+        display: block;
+        margin-top: 0.3rem;
+        font-size: 0.75rem;
+        color: #64748b;
+        font-style: italic;
+      }
     </style>
   </head>
   <body class="view-admin-dashboard">
@@ -259,8 +276,9 @@
                   <select id="reportJobSelect"></select>
                 </div>
                 <div class="op-field">
-                  <label for="reportFinishedAt">Waktu Selesai (Opsional — Default Waktu Server)</label>
-                  <input type="datetime-local" id="reportFinishedAt" />
+                  <label for="reportFinishedAt">Waktu Selesai Pemotongan</label>
+                  <input type="datetime-local" id="reportFinishedAt" class="op-locked-datetime" readonly disabled tabindex="-1" aria-readonly="true" />
+                  <small class="op-system-time-hint">(Otomatis mengikuti waktu sistem)</small>
                 </div>
               </div>
               <div class="op-field" style="margin-top:.85rem">
@@ -289,6 +307,11 @@
                     <option value="Assembly">2. Assembly (Perakitan Dovetail)</option>
                     <option value="QC_Inspection">3. QC Inspection (Siap Uji Kualitas)</option>
                   </select>
+                </div>
+                <div class="op-field">
+                  <label for="stageRecordedAt">Waktu Pencatatan Tahapan</label>
+                  <input type="datetime-local" id="stageRecordedAt" class="op-locked-datetime" readonly disabled tabindex="-1" aria-readonly="true" />
+                  <small class="op-system-time-hint">(Otomatis mengikuti waktu sistem)</small>
                 </div>
               </div>
               <div class="op-field" style="margin-top:.85rem">
@@ -338,6 +361,11 @@
                   <label for="offcutLocation">Tag Lokasi Rak</label>
                   <input type="text" id="offcutLocation" placeholder="Contoh: Rak B-04" />
                 </div>
+                <div class="op-field">
+                  <label for="offcutRecordedAt">Tanggal &amp; Waktu Pencatatan</label>
+                  <input type="datetime-local" id="offcutRecordedAt" class="op-locked-datetime" readonly disabled tabindex="-1" aria-readonly="true" />
+                  <small class="op-system-time-hint">(Otomatis mengikuti waktu sistem)</small>
+                </div>
               </div>
               <div style="margin-top:1rem;display:flex;justify-content:flex-end">
                 <button type="button" class="po-detail-button" onclick="saveOffcut()">Simpan Sisa Potongan (Offcut)</button>
@@ -354,6 +382,11 @@
                 <div class="op-field">
                   <label for="qcQty">Jumlah Unit Diperiksa (pcs)</label>
                   <input type="number" id="qcQty" min="1" placeholder="Contoh: 200" />
+                </div>
+                <div class="op-field">
+                  <label for="qcInspectionDate">Tanggal &amp; Waktu Inspeksi QC</label>
+                  <input type="datetime-local" id="qcInspectionDate" class="op-locked-datetime" readonly disabled tabindex="-1" aria-readonly="true" />
+                  <small class="op-system-time-hint">(Otomatis mengikuti waktu sistem)</small>
                 </div>
               </div>
 
@@ -440,8 +473,9 @@
               <h3 id="jobTimeModalTitle" style="margin-top:0;margin-bottom:.35rem">Konfirmasi Waktu Pengerjaan</h3>
               <p id="jobTimeModalSubtitle" style="font-size:.84rem;color:#475569;margin-top:0;margin-bottom:1rem"></p>
               <div class="op-field">
-                <label for="jobTimeInput">Waktu Pencatatan (Opsional — kosongkan untuk waktu server saat ini)</label>
-                <input type="datetime-local" id="jobTimeInput" />
+                <label for="jobTimeInput">Waktu Pencatatan</label>
+                <input type="datetime-local" id="jobTimeInput" class="op-locked-datetime" readonly disabled tabindex="-1" aria-readonly="true" />
+                <small class="op-system-time-hint">(Otomatis mengikuti waktu sistem)</small>
               </div>
               <div class="op-field" style="margin-top:.75rem">
                 <label for="jobTimeNotes">Catatan Pengerjaan (Opsional)</label>
@@ -548,6 +582,31 @@
       let dimensionPassed = true;
       let pendingJobAction = null;
 
+      function getCurrentLocalDateTimeInputValue() {
+        const now = new Date();
+        const pad = (n) => String(n).padStart(2, "0");
+        return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}T${pad(now.getHours())}:${pad(now.getMinutes())}`;
+      }
+
+      const LOCKED_SYSTEM_DATETIME_IDS = [
+        "reportFinishedAt",
+        "stageRecordedAt",
+        "offcutRecordedAt",
+        "qcInspectionDate",
+        "jobTimeInput",
+      ];
+
+      function syncLockedSystemDateTimes() {
+        const currentVal = getCurrentLocalDateTimeInputValue();
+        for (const id of LOCKED_SYSTEM_DATETIME_IDS) {
+          const el = document.getElementById(id);
+          if (!el) continue;
+          el.value = currentVal;
+          el.readOnly = true;
+          el.disabled = true;
+        }
+      }
+
       function switchOperatorTab(tabId) {
         document.querySelectorAll(".op-tab-btn").forEach((b) => {
           b.classList.toggle("active", b.dataset.opTab === tabId);
@@ -555,6 +614,7 @@
         document.querySelectorAll(".op-tab-panel").forEach((p) => {
           p.classList.toggle("active", p.id === tabId);
         });
+        syncLockedSystemDateTimes();
       }
 
       document.querySelectorAll(".op-tab-btn").forEach((btn) => {
@@ -756,6 +816,7 @@
           renderCompletedHistory(allJobs);
           renderQcHistory(qcRows);
           populateDropdowns(allJobs, operatorOrders, materials);
+          syncLockedSystemDateTimes();
         } catch (e) {
           if (e.message !== "unauthorized") {
             updateBulkButtons([]);
@@ -789,9 +850,9 @@
           ? `Mulai Kerjakan ${jobNumber}`
           : `Selesaikan Pemotongan ${jobNumber}`;
         document.getElementById("jobTimeModalSubtitle").textContent = isStart
-          ? "Konfirmasi waktu mulai pengerjaan. Kosongkan input waktu jika ingin menggunakan waktu server otomatis."
-          : "Konfirmasi waktu selesai pengerjaan untuk menghitung durasi pengerjaan secara otomatis.";
-        document.getElementById("jobTimeInput").value = "";
+          ? "Konfirmasi mulai pengerjaan. Waktu mulai dicatat otomatis mengikuti waktu server saat ini."
+          : "Konfirmasi selesai pengerjaan. Waktu selesai dan durasi dicatat otomatis mengikuti waktu server saat ini.";
+        syncLockedSystemDateTimes();
         document.getElementById("jobTimeNotes").value = "";
         document.getElementById("jobTimeError").style.display = "none";
         document.getElementById("jobTimeModal").style.display = "flex";
@@ -805,17 +866,11 @@
       document.getElementById("jobTimeConfirmBtn").addEventListener("click", async () => {
         if (!pendingJobAction) return;
         const { jobId, nextStatus } = pendingJobAction;
-        const timeVal = document.getElementById("jobTimeInput").value;
         const notes = document.getElementById("jobTimeNotes").value.trim();
         const errEl = document.getElementById("jobTimeError");
         errEl.style.display = "none";
 
         const payload = { status: nextStatus };
-        if (timeVal) {
-          const iso = new Date(timeVal).toISOString();
-          if (nextStatus === "in_progress") payload.started_at = iso;
-          else payload.finished_at = iso;
-        }
         if (notes) payload.notes = notes;
 
         try {
@@ -848,10 +903,8 @@
           notify("Pilih pekerjaan cutting yang sedang berjalan terlebih dahulu.");
           return;
         }
-        const finishedVal = document.getElementById("reportFinishedAt").value;
         const notes = document.getElementById("reportJobNotes").value.trim();
         const payload = { status: "completed" };
-        if (finishedVal) payload.finished_at = new Date(finishedVal).toISOString();
         if (notes) payload.notes = notes;
 
         try {
@@ -859,7 +912,7 @@
             method: "PATCH",
             body: JSON.stringify(payload),
           });
-          document.getElementById("reportFinishedAt").value = "";
+          syncLockedSystemDateTimes();
           document.getElementById("reportJobNotes").value = "";
           notify("Laporan penyelesaian pemotongan berhasil disimpan.");
           load();
@@ -993,6 +1046,7 @@
           document.getElementById("offcutLength").value = "";
           document.getElementById("offcutWidth").value = "";
           document.getElementById("offcutLocation").value = "";
+          syncLockedSystemDateTimes();
           notify(r.message || "Offcut tersimpan.");
         } catch (e) {
           if (e.message !== "unauthorized") notify(e.message);
@@ -1035,6 +1089,8 @@
       };
 
       updateQcVisualState();
+      syncLockedSystemDateTimes();
+      setInterval(syncLockedSystemDateTimes, 15000);
       load();
     </script>
   </body>

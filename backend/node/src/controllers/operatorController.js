@@ -176,7 +176,7 @@ async function getDeliveries(req, res) {
 
 async function applyJobTransition(connection, jobs, status, staffId, options = {}) {
   const checkedOrders = new Set();
-  const { startedAtParam = null, finishedAtParam = null, notes = '' } = options;
+  const { notes = '' } = options;
   const noteSuffix = notes ? ` Catatan: ${notes}` : '';
 
   for (const job of jobs) {
@@ -184,30 +184,29 @@ async function applyJobTransition(connection, jobs, status, staffId, options = {
 
     if (status === 'in_progress') {
       await connection.execute(
-        'UPDATE cutting_jobs SET status = ?, operator_id = ?, started_at = COALESCE(?, NOW()) WHERE id = ?',
-        ['in_progress', staffId, startedAtParam, job.id],
+        'UPDATE cutting_jobs SET status = ?, operator_id = ?, started_at = NOW() WHERE id = ?',
+        ['in_progress', staffId, job.id],
       );
       trackingDescription = `Pemotongan dimulai (${job.job_number}).${noteSuffix}`;
       await connection.execute(
-        `INSERT INTO activity_logs (user_id, order_id, action_type, module_name, reference_id, description)
-         VALUES (?, ?, 'START_CUTTING', 'cutting_jobs', ?, ?)`,
+        `INSERT INTO activity_logs (user_id, order_id, action_type, module_name, reference_id, description, created_at)
+         VALUES (?, ?, 'START_CUTTING', 'cutting_jobs', ?, ?, NOW())`,
         [staffId, job.order_id, job.id, `Operator memulai pekerjaan ${job.job_number}.${noteSuffix}`],
       );
     } else {
-      const effectiveEnd = finishedAtParam || new Date();
-      const duration = computeDuration(job.started_at, effectiveEnd);
+      const duration = computeDuration(job.started_at, new Date());
       const durationText = duration.duration_label
         ? ` Durasi pengerjaan: ${duration.duration_label}.`
         : '';
 
       await connection.execute(
-        'UPDATE cutting_jobs SET status = ?, finished_at = COALESCE(?, NOW()) WHERE id = ?',
-        ['completed', finishedAtParam, job.id],
+        'UPDATE cutting_jobs SET status = ?, finished_at = NOW() WHERE id = ?',
+        ['completed', job.id],
       );
       trackingDescription = `Pemotongan selesai (${job.job_number}).${durationText}${noteSuffix}`;
       await connection.execute(
-        `INSERT INTO activity_logs (user_id, order_id, action_type, module_name, reference_id, description)
-         VALUES (?, ?, 'FINISH_CUTTING', 'cutting_jobs', ?, ?)`,
+        `INSERT INTO activity_logs (user_id, order_id, action_type, module_name, reference_id, description, created_at)
+         VALUES (?, ?, 'FINISH_CUTTING', 'cutting_jobs', ?, ?, NOW())`,
         [staffId, job.order_id, job.id, `Operator menyelesaikan pekerjaan ${job.job_number}.${durationText}${noteSuffix}`],
       );
     }
@@ -219,13 +218,13 @@ async function applyJobTransition(connection, jobs, status, staffId, options = {
         [job.order_id],
       );
       if (orderRow && orderRow.status === 'ready_for_production') {
-        await connection.execute("UPDATE orders SET status = 'in_production' WHERE id = ?", [job.order_id]);
+        await connection.execute("UPDATE orders SET status = 'in_production', updated_at = NOW() WHERE id = ?", [job.order_id]);
       }
     }
 
     await connection.execute(
-      `INSERT INTO po_tracking_logs (order_id, stage, status_description, updated_by)
-       VALUES (?, 'Cutting', ?, ?)`,
+      `INSERT INTO po_tracking_logs (order_id, stage, status_description, updated_by, updated_at)
+       VALUES (?, 'Cutting', ?, ?, NOW())`,
       [job.order_id, trackingDescription, staffId],
     );
   }
@@ -242,7 +241,7 @@ async function updateJobStatus(req, res) {
   }
 
   const jobId = Number(req.params.id);
-  const { status, started_at: startedAtInput, finished_at: finishedAtInput, notes } = req.body;
+  const { status, notes } = req.body;
   let connection;
 
   if (!Number.isInteger(jobId) || jobId < 1) {
@@ -287,8 +286,6 @@ async function updateJobStatus(req, res) {
     }
 
     const operatorId = req.user?.userId || staffId;
-    const startedAtParam = startedAtInput ? new Date(startedAtInput) : null;
-    const finishedAtParam = finishedAtInput ? new Date(finishedAtInput) : null;
 
     if (status === 'in_progress') {
       // Claim job: boleh kalau belum ada operator ATAU sudah milik sendiri.
@@ -302,20 +299,9 @@ async function updateJobStatus(req, res) {
         await connection.rollback();
         return res.status(403).json({ success: false, message: 'Hanya operator pemilik pekerjaan yang dapat menyelesaikannya.' });
       }
-      if (finishedAtParam && job.started_at && finishedAtParam.getTime() < new Date(job.started_at).getTime()) {
-        await connection.rollback();
-        return res.status(422).json({
-          success: false,
-          message: 'Waktu selesai (finished_at) tidak boleh lebih awal dari waktu mulai (started_at).',
-        });
-      }
     }
 
-    await applyJobTransition(connection, [job], status, operatorId, {
-      startedAtParam,
-      finishedAtParam,
-      notes,
-    });
+    await applyJobTransition(connection, [job], status, operatorId, { notes });
 
     await connection.commit();
     return res.json({ success: true, message: `Status diubah ke ${status}.` });
@@ -356,7 +342,7 @@ async function bulkUpdateJobStatus(req, res) {
          WHERE status = 'pending' AND (operator_id IS NULL OR operator_id = ?)
          ORDER BY id ASC
          FOR UPDATE`
-      : `SELECT id, order_id, status, operator_id, job_number
+      : `SELECT id, order_id, status, operator_id, job_number, started_at
          FROM cutting_jobs
          WHERE status = 'in_progress' AND operator_id = ?
          ORDER BY id ASC
@@ -481,16 +467,16 @@ async function updateOrderStage(req, res) {
     }
 
     await connection.execute(
-      `INSERT INTO po_tracking_logs (order_id, stage, status_description, updated_by)
-       VALUES (?, ?, ?, ?)`,
+      `INSERT INTO po_tracking_logs (order_id, stage, status_description, updated_by, updated_at)
+       VALUES (?, ?, ?, ?, NOW())`,
       [orderId, stage, description || `Tahapan ${stage} dicatat operator.`, staffId],
     );
     if (orderRow.status === 'ready_for_production') {
-      await connection.execute("UPDATE orders SET status = 'in_production' WHERE id = ?", [orderId]);
+      await connection.execute("UPDATE orders SET status = 'in_production', updated_at = NOW() WHERE id = ?", [orderId]);
     }
     await connection.execute(
-      `INSERT INTO activity_logs (user_id, order_id, action_type, module_name, reference_id, description)
-       VALUES (?, ?, 'UPDATE_PRODUCTION_STATUS', 'orders', ?, ?)`,
+      `INSERT INTO activity_logs (user_id, order_id, action_type, module_name, reference_id, description, created_at)
+       VALUES (?, ?, 'UPDATE_PRODUCTION_STATUS', 'orders', ?, ?, NOW())`,
       [staffId, orderId, orderId, `Tahapan produksi ${stage} untuk PO ${orderRow.order_number}.`],
     );
 
@@ -597,8 +583,8 @@ async function createOffcut(req, res) {
     let offcutId;
     for (let index = 0; index < quantity; index += 1) {
       const [result] = await connection.execute(
-        `INSERT INTO offcuts (material_id, customer_id, length_mm, width_mm, grain_orientation, status, location_tag)
-         VALUES (?, ?, ?, ?, ?, 'available', ?)`,
+        `INSERT INTO offcuts (material_id, customer_id, length_mm, width_mm, grain_orientation, status, location_tag, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, 'available', ?, NOW(), NOW())`,
         [
           material_id,
           customer_id || material.customer_id || null,
@@ -613,8 +599,8 @@ async function createOffcut(req, res) {
 
     if (staffId) {
       await connection.execute(
-        `INSERT INTO activity_logs (user_id, order_id, action_type, module_name, reference_id, description)
-         VALUES (?, NULL, 'INPUT_OFFCUT', 'offcuts', ?, ?)`,
+        `INSERT INTO activity_logs (user_id, order_id, action_type, module_name, reference_id, description, created_at)
+         VALUES (?, NULL, 'INPUT_OFFCUT', 'offcuts', ?, ?, NOW())`,
         [
           staffId,
           offcutId,
@@ -673,8 +659,8 @@ async function submitQC(req, res) {
     const [result] = await connection.execute(
       `INSERT INTO qc_inspections (
          order_id, inspection_number, inspector_id, quantity_inspected,
-         squareness_passed, dimension_passed, overall_status, notes
-       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+         inspection_date, squareness_passed, dimension_passed, overall_status, notes
+       ) VALUES (?, ?, ?, ?, NOW(), ?, ?, ?, ?)`,
       [order_id, inspectionNumber, staffId, quantity_inspected,
        squareness_passed ? 1 : 0, dimension_passed ? 1 : 0, overallStatus, notes || null],
     );
@@ -710,13 +696,13 @@ async function submitQC(req, res) {
     }
 
     await connection.execute(
-      `INSERT INTO po_tracking_logs (order_id, stage, affected_quantity, status_description, updated_by)
-       VALUES (?, 'QC_Inspection', ?, ?, ?)`,
+      `INSERT INTO po_tracking_logs (order_id, stage, affected_quantity, status_description, updated_by, updated_at)
+       VALUES (?, 'QC_Inspection', ?, ?, ?, NOW())`,
       [order_id, quantity_inspected, `QC ${overallStatus === 'passed' ? 'LULUS' : 'DITOLAK'} (${inspectionNumber}).`, staffId],
     );
     await connection.execute(
-      `INSERT INTO activity_logs (user_id, order_id, action_type, module_name, reference_id, description)
-       VALUES (?, ?, 'SUBMIT_QC', 'qc_inspections', ?, ?)`,
+      `INSERT INTO activity_logs (user_id, order_id, action_type, module_name, reference_id, description, created_at)
+       VALUES (?, ?, 'SUBMIT_QC', 'qc_inspections', ?, ?, NOW())`,
       [staffId, order_id, inspectionId, `QC ${inspectionNumber}: ${overallStatus} untuk PO ${orderRow.order_number}.`],
     );
 
@@ -818,14 +804,14 @@ async function splitOffcut(req, res) {
       const qty = Math.max(1, Number(p.quantity || 1));
       for (let i = 0; i < qty; i += 1) {
         await connection.execute(
-          `INSERT INTO offcuts (material_id, customer_id, length_mm, width_mm, grain_orientation, status, location_tag)
-           VALUES (?, ?, ?, ?, 'any', 'available', ?)`,
+          `INSERT INTO offcuts (material_id, customer_id, length_mm, width_mm, grain_orientation, status, location_tag, created_at, updated_at)
+           VALUES (?, ?, ?, ?, 'any', 'available', ?, NOW(), NOW())`,
           [offcut.material_id, offcut.customer_id, p.length_mm, p.width_mm, `${offcut.location_tag || 'RAK'}-SPLIT`],
         );
         created += 1;
       }
     }
-    await connection.execute("UPDATE offcuts SET status = 'used' WHERE id = ?", [offcutId]);
+    await connection.execute("UPDATE offcuts SET status = 'used', updated_at = NOW() WHERE id = ?", [offcutId]);
     await connection.commit();
     return res.json({
       success: true,

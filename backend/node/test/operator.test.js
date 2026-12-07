@@ -106,15 +106,15 @@ describe("Operator API", () => {
 
       expect(response.status).toBe(200);
       expect(mockConnectionExecute).toHaveBeenCalledWith(
-        "UPDATE cutting_jobs SET status = ?, operator_id = ?, started_at = COALESCE(?, NOW()) WHERE id = ?",
-        ["in_progress", 5, null, 3],
+        "UPDATE cutting_jobs SET status = ?, operator_id = ?, started_at = NOW() WHERE id = ?",
+        ["in_progress", 5, 3],
       );
       expect(mockConnectionExecute).toHaveBeenCalledWith(
         expect.stringContaining("START_CUTTING"),
         expect.anything(),
       );
       expect(mockConnectionExecute).toHaveBeenCalledWith(
-        "UPDATE orders SET status = 'in_production' WHERE id = ?",
+        "UPDATE orders SET status = 'in_production', updated_at = NOW() WHERE id = ?",
         [10],
       );
       expect(mockCommit).toHaveBeenCalledTimes(1);
@@ -157,8 +157,8 @@ describe("Operator API", () => {
 
       expect(response.status).toBe(200);
       expect(mockConnectionExecute).toHaveBeenCalledWith(
-        "UPDATE cutting_jobs SET status = ?, finished_at = COALESCE(?, NOW()) WHERE id = ?",
-        ["completed", null, 3],
+        "UPDATE cutting_jobs SET status = ?, finished_at = NOW() WHERE id = ?",
+        ["completed", 3],
       );
       expect(mockConnectionExecute).toHaveBeenCalledWith(
         expect.stringContaining("FINISH_CUTTING"),
@@ -200,27 +200,19 @@ describe("Operator API", () => {
       expect(mockRollback).toHaveBeenCalledTimes(1);
     });
 
-    test("rejects completion when finished_at is earlier than started_at", async () => {
-      mockConnectionExecute.mockImplementation((query) => {
-        if (query.includes("FROM cutting_jobs WHERE id = ? FOR UPDATE")) {
-          return Promise.resolve([
-            [
-              {
-                id: 3,
-                order_id: 10,
-                status: "in_progress",
-                operator_id: 5,
-                job_number: "CJ-001",
-                started_at: "2026-12-01T10:00:00.000Z",
-              },
-            ],
-            [],
-          ]);
-        }
-        return Promise.resolve([[], []]);
-      });
+    test("rejects manual started_at or finished_at timestamps from client", async () => {
+      const startRes = await request(app)
+        .patch("/api/operator/jobs/3/status")
+        .set("Cookie", operatorCookie)
+        .send({
+          status: "in_progress",
+          started_at: "2026-12-01T08:00:00.000Z",
+        });
 
-      const response = await request(app)
+      expect(startRes.status).toBe(422);
+      expect(mockGetConnection).not.toHaveBeenCalled();
+
+      const finishRes = await request(app)
         .patch("/api/operator/jobs/3/status")
         .set("Cookie", operatorCookie)
         .send({
@@ -228,12 +220,12 @@ describe("Operator API", () => {
           finished_at: "2026-12-01T09:00:00.000Z",
         });
 
-      expect(response.status).toBe(422);
-      expect(response.body.message).toMatch(/lebih awal/i);
-      expect(mockRollback).toHaveBeenCalledTimes(1);
+      expect(finishRes.status).toBe(422);
+      expect(mockGetConnection).not.toHaveBeenCalled();
     });
 
-    test("logs duration summary when completing a job with started_at", async () => {
+    test("logs duration summary when completing a job with started_at using server time", async () => {
+      const ninetyMinutesAgo = new Date(Date.now() - 90 * 60000).toISOString();
       mockConnectionExecute.mockImplementation((query) => {
         if (query.includes("FROM cutting_jobs WHERE id = ? FOR UPDATE")) {
           return Promise.resolve([
@@ -244,7 +236,7 @@ describe("Operator API", () => {
                 status: "in_progress",
                 operator_id: 5,
                 job_number: "CJ-001",
-                started_at: "2026-12-01T10:00:00.000Z",
+                started_at: ninetyMinutesAgo,
               },
             ],
             [],
@@ -261,7 +253,6 @@ describe("Operator API", () => {
         .set("Cookie", operatorCookie)
         .send({
           status: "completed",
-          finished_at: "2026-12-01T11:30:00.000Z",
         });
 
       expect(response.status).toBe(200);
@@ -303,15 +294,15 @@ describe("Operator API", () => {
       expect(response.status).toBe(200);
       expect(response.body.data).toEqual({ updatedCount: 2, status: "in_progress" });
       expect(mockConnectionExecute).toHaveBeenCalledWith(
-        "UPDATE cutting_jobs SET status = ?, operator_id = ?, started_at = COALESCE(?, NOW()) WHERE id = ?",
-        ["in_progress", 5, null, 3],
+        "UPDATE cutting_jobs SET status = ?, operator_id = ?, started_at = NOW() WHERE id = ?",
+        ["in_progress", 5, 3],
       );
       expect(mockConnectionExecute).toHaveBeenCalledWith(
-        "UPDATE cutting_jobs SET status = ?, operator_id = ?, started_at = COALESCE(?, NOW()) WHERE id = ?",
-        ["in_progress", 5, null, 4],
+        "UPDATE cutting_jobs SET status = ?, operator_id = ?, started_at = NOW() WHERE id = ?",
+        ["in_progress", 5, 4],
       );
       expect(mockConnectionExecute).toHaveBeenCalledWith(
-        "UPDATE orders SET status = 'in_production' WHERE id = ?",
+        "UPDATE orders SET status = 'in_production', updated_at = NOW() WHERE id = ?",
         [10],
       );
       expect(mockCommit).toHaveBeenCalledTimes(1);
@@ -342,12 +333,12 @@ describe("Operator API", () => {
       expect(response.status).toBe(200);
       expect(response.body.data).toEqual({ updatedCount: 2, status: "completed" });
       expect(mockConnectionExecute).toHaveBeenCalledWith(
-        "UPDATE cutting_jobs SET status = ?, finished_at = COALESCE(?, NOW()) WHERE id = ?",
-        ["completed", null, 3],
+        "UPDATE cutting_jobs SET status = ?, finished_at = NOW() WHERE id = ?",
+        ["completed", 3],
       );
       expect(mockConnectionExecute).toHaveBeenCalledWith(
-        "UPDATE cutting_jobs SET status = ?, finished_at = COALESCE(?, NOW()) WHERE id = ?",
-        ["completed", null, 4],
+        "UPDATE cutting_jobs SET status = ?, finished_at = NOW() WHERE id = ?",
+        ["completed", 4],
       );
       expect(mockCommit).toHaveBeenCalledTimes(1);
     });
@@ -441,11 +432,11 @@ describe("Operator API", () => {
 
       expect(response.status).toBe(200);
       expect(mockConnectionExecute).toHaveBeenCalledWith(
-        expect.stringContaining("po_tracking_logs"),
+        expect.stringMatching(/INSERT INTO po_tracking_logs[\s\S]*NOW\(\)/),
         [10, "Assembly", "Rangka laci 1-4 selesai.", 5],
       );
       expect(mockConnectionExecute).toHaveBeenCalledWith(
-        expect.stringContaining("UPDATE_PRODUCTION_STATUS"),
+        expect.stringMatching(/UPDATE_PRODUCTION_STATUS[\s\S]*NOW\(\)/),
         expect.anything(),
       );
       expect(mockCommit).toHaveBeenCalledTimes(1);
@@ -561,7 +552,7 @@ describe("Operator API", () => {
       expect(response.status).toBe(201);
       expect(response.body.data.id).toBe(42);
       expect(mockConnectionExecute).toHaveBeenCalledWith(
-        expect.stringContaining("INSERT INTO offcuts"),
+        expect.stringMatching(/INSERT INTO offcuts[\s\S]*created_at, updated_at[\s\S]*NOW\(\), NOW\(\)/),
         expect.arrayContaining([2, 1, 600, 400, "widthwise", "Rak B2"]),
       );
       expect(mockConnectionExecute).toHaveBeenCalledWith(
@@ -665,7 +656,7 @@ describe("Operator API", () => {
       expect(response.status).toBe(201);
       expect(response.body.data.overall_status).toBe("passed");
       expect(mockConnectionExecute).toHaveBeenCalledWith(
-        expect.stringContaining("INSERT INTO qc_inspections"),
+        expect.stringMatching(/INSERT INTO qc_inspections[\s\S]*inspection_date[\s\S]*NOW\(\)/),
         expect.arrayContaining([10, expect.any(String), 5, 12, 1, 1, "passed", "Semua laci lolos."]),
       );
       expect(mockConnectionExecute).toHaveBeenCalledWith(
@@ -707,6 +698,38 @@ describe("Operator API", () => {
         });
       expect(response.status).toBe(422);
       expect(mockRollback).toHaveBeenCalledTimes(1);
+    });
+
+    test("rejects manual timestamps on stage, offcut, and QC endpoints", async () => {
+      const stageRes = await request(app)
+        .patch("/api/operator/orders/10/stage")
+        .set("Cookie", operatorCookie)
+        .send({ stage: "Assembly", updated_at: "2026-12-01T08:00:00.000Z" });
+      expect(stageRes.status).toBe(422);
+
+      const offcutRes = await request(app)
+        .post("/api/operator/offcuts")
+        .set("Cookie", operatorCookie)
+        .send({
+          material_id: 2,
+          length_mm: 600,
+          width_mm: 400,
+          created_at: "2026-12-01T08:00:00.000Z",
+        });
+      expect(offcutRes.status).toBe(422);
+
+      const qcRes = await request(app)
+        .post("/api/operator/qc")
+        .set("Cookie", operatorCookie)
+        .send({
+          order_id: 10,
+          quantity_inspected: 5,
+          squareness_passed: true,
+          dimension_passed: true,
+          inspection_date: "2026-12-01T08:00:00.000Z",
+        });
+      expect(qcRes.status).toBe(422);
+      expect(mockGetConnection).not.toHaveBeenCalled();
     });
 
     test("rejects invalid payload", async () => {

@@ -14,8 +14,6 @@ router.use(authMiddleware, requireStaff);
 
 const jobStatusSchema = Joi.object({
   status: Joi.string().valid('in_progress', 'completed').required(),
-  started_at: Joi.date().iso().allow('', null).optional(),
-  finished_at: Joi.date().iso().allow('', null).optional(),
   notes: Joi.string().trim().max(500).allow('', null).optional(),
 }).unknown(false);
 

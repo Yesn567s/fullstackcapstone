@@ -154,7 +154,13 @@ document.addEventListener("DOMContentLoaded", () => {
     );
   }
 
-  function showInvoiceDetails(invoice) {
+  function toFileUrl(fileUrl) {
+    if (!fileUrl) return "";
+    if (/^https?:\/\//i.test(fileUrl)) return fileUrl;
+    return `${API_BASE}${fileUrl.startsWith("/") ? "" : "/"}${fileUrl}`;
+  }
+
+  async function showInvoiceDetails(invoice) {
     document.getElementById("detailNumber").textContent =
       invoice.invoice_number;
     document.getElementById("detailPO").textContent = invoice.po_number;
@@ -180,7 +186,142 @@ document.addEventListener("DOMContentLoaded", () => {
     document.getElementById("detailStatus").textContent = statusLabel(
       invoice.status,
     );
+
+    const paymentsContainer = document.getElementById("detailPaymentsSection");
+    if (paymentsContainer) {
+      paymentsContainer.innerHTML =
+        '<div style="font-size:0.84rem;color:#64748b;">Memuat riwayat &amp; bukti pembayaran...</div>';
+    }
     invoiceModal.classList.remove("hidden");
+
+    if (!paymentsContainer) return;
+    try {
+      const res = await request(`/api/admin/invoices/${invoice.id}/payments`);
+      const payments = Array.isArray(res.data) ? res.data : [];
+      if (!payments.length) {
+        paymentsContainer.innerHTML =
+          '<div style="font-size:0.84rem;color:#64748b;">Belum ada bukti pembayaran yang diunggah untuk invoice ini.</div>';
+        return;
+      }
+
+      paymentsContainer.replaceChildren();
+      const heading = document.createElement("div");
+      heading.style.cssText =
+        "font-weight:700;font-size:0.88rem;color:#0f172a;margin-bottom:0.5rem;";
+      heading.textContent = "Riwayat & Bukti Pelunasan Customer";
+      paymentsContainer.appendChild(heading);
+
+      payments.forEach((p) => {
+        const card = document.createElement("div");
+        card.style.cssText =
+          "border:1px solid #cbd5e1;background:#f8fafc;border-radius:8px;padding:0.7rem;margin-bottom:0.5rem;font-size:0.83rem;";
+
+        const topRow = document.createElement("div");
+        topRow.style.cssText =
+          "display:flex;justify-content:space-between;align-items:center;gap:0.5rem;flex-wrap:wrap;";
+        const titleEl = document.createElement("strong");
+        titleEl.textContent = `${p.payment_number} — ${formatRupiah(p.amount_paid)}`;
+        const statusEl = document.createElement("span");
+        statusEl.style.cssText = `font-weight:700;color:${
+          p.verification_status === "verified"
+            ? "#059669"
+            : p.verification_status === "rejected"
+              ? "#dc2626"
+              : "#d97706"
+        };`;
+        statusEl.textContent = String(p.verification_status || "pending").toUpperCase();
+        topRow.append(titleEl, statusEl);
+        card.appendChild(topRow);
+
+        const metaEl = document.createElement("div");
+        metaEl.style.cssText = "color:#475569;margin-top:0.25rem;";
+        metaEl.textContent = `Tanggal: ${formatDate(p.payment_date)} | Metode: ${p.payment_method || "-"}${p.notes ? ` | Catatan: ${p.notes}` : ""}`;
+        card.appendChild(metaEl);
+
+        if (p.payment_proof_url) {
+          const proofWrap = document.createElement("div");
+          proofWrap.style.marginTop = "0.4rem";
+          const link = document.createElement("a");
+          link.href = toFileUrl(p.payment_proof_url);
+          link.target = "_blank";
+          link.rel = "noopener";
+          link.style.cssText = "color:#1d4ed8;font-weight:700;";
+          link.textContent = "Lihat Bukti Transfer →";
+          proofWrap.appendChild(link);
+          card.appendChild(proofWrap);
+        }
+
+        if (p.verification_status === "pending") {
+          const btnRow = document.createElement("div");
+          btnRow.style.cssText = "display:flex;gap:0.5rem;margin-top:0.55rem;";
+
+          const btnVerify = document.createElement("button");
+          btnVerify.type = "button";
+          btnVerify.textContent = "✓ Verifikasi Pelunasan";
+          btnVerify.style.cssText =
+            "flex:1;background:#059669;color:#fff;border:none;border-radius:6px;padding:0.45rem 0.6rem;font-weight:700;cursor:pointer;";
+          btnVerify.addEventListener("click", async () => {
+            btnVerify.disabled = true;
+            try {
+              const verifyRes = await request(
+                `/api/admin/invoices/payments/${p.id}/verify`,
+                {
+                  method: "PATCH",
+                  body: JSON.stringify({ action: "verify", rejection_notes: "" }),
+                },
+              );
+              notify(verifyRes.message || "Bukti pelunasan berhasil diverifikasi.");
+              await loadInvoices();
+              const updatedInv = invoices.find((item) => item.id === invoice.id) || invoice;
+              await showInvoiceDetails(updatedInv);
+            } catch (err) {
+              btnVerify.disabled = false;
+              notify(err.message);
+            }
+          });
+
+          const btnReject = document.createElement("button");
+          btnReject.type = "button";
+          btnReject.textContent = "✕ Tolak Bukti";
+          btnReject.style.cssText =
+            "flex:1;background:#dc2626;color:#fff;border:none;border-radius:6px;padding:0.45rem 0.6rem;font-weight:700;cursor:pointer;";
+          btnReject.addEventListener("click", async () => {
+            const reason = window.prompt(
+              `Masukkan alasan penolakan bukti pelunasan ${p.payment_number}:`,
+              "Nominal transfer tidak sesuai atau bukti kurang jelas.",
+            );
+            if (!reason || !reason.trim()) return;
+            btnReject.disabled = true;
+            try {
+              const rejectRes = await request(
+                `/api/admin/invoices/payments/${p.id}/verify`,
+                {
+                  method: "PATCH",
+                  body: JSON.stringify({
+                    action: "reject",
+                    rejection_notes: reason.trim(),
+                  }),
+                },
+              );
+              notify(rejectRes.message || "Bukti pelunasan ditolak.");
+              await loadInvoices();
+              const updatedInv = invoices.find((item) => item.id === invoice.id) || invoice;
+              await showInvoiceDetails(updatedInv);
+            } catch (err) {
+              btnReject.disabled = false;
+              notify(err.message);
+            }
+          });
+
+          btnRow.append(btnVerify, btnReject);
+          card.appendChild(btnRow);
+        }
+
+        paymentsContainer.appendChild(card);
+      });
+    } catch (error) {
+      paymentsContainer.innerHTML = `<div style="font-size:0.84rem;color:#dc2626;">Gagal memuat bukti pembayaran: ${error.message}</div>`;
+    }
   }
 
   function openPayment(invoice) {
@@ -256,9 +397,12 @@ document.addEventListener("DOMContentLoaded", () => {
       badge.textContent = status.label;
       statusCell.appendChild(badge);
 
+      const pendingCount = Number(invoice.pending_payment_count || 0);
+      const detailLabel =
+        pendingCount > 0 ? `Detail (${pendingCount} Pending)` : "Detail";
       const actionsCell = row.insertCell();
       actionsCell.appendChild(
-        makeButton("Detail", "invoice-action-button invoice-detail", () =>
+        makeButton(detailLabel, "invoice-action-button invoice-detail", () =>
           showInvoiceDetails(invoice),
         ),
       );

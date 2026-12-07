@@ -942,11 +942,12 @@ function initFormSubmissions() {
         renderMtoStepper({ status: "negotiating_admin_review", order_number: createdOrderNumber });
         showToast(
           `Pesanan [${createdOrderNumber}] berhasil diajukan! Mengalihkan ke menu Quotation...`,
+          3500,
         );
 
         setTimeout(() => {
           window.location.href = `quotation-kontrak.html?po=${encodeURIComponent(createdOrderNumber)}`;
-        }, 800);
+        }, 3000);
       } catch (err) {
         showToast(err.message || "Gagal mengajukan PO ke server.");
         if (submitBtn) submitBtn.disabled = false;
@@ -1467,8 +1468,9 @@ function initQuotationContractPage() {
           body: fd,
         },
       );
-      showToast(res.message || "Bukti DP terkirim, menunggu verifikasi Admin.");
+      showToast(res.message || "Bukti DP terkirim, menunggu verifikasi Admin.", 3500);
       if (dpReceiptInput) dpReceiptInput.value = "";
+      await new Promise((resolve) => setTimeout(resolve, 3000));
       await refreshOrdersDropdown(order.id);
     } catch (err) {
       showToast(err.message || "Pengiriman bukti DP gagal.");
@@ -1920,7 +1922,8 @@ function initConsignmentTracking() {
           method: "POST",
           body: fd,
         });
-        showToast(res.message || "Bukti pembayaran tagihan terkirim.");
+        showToast(res.message || "Bukti pembayaran tagihan terkirim.", 3500);
+        await new Promise((resolve) => setTimeout(resolve, 3000));
         await loadCustomerInvoices();
       } catch (err) {
         btn.disabled = false;

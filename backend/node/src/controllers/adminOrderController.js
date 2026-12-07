@@ -151,6 +151,26 @@ async function getOrderDetail(req, res) {
       "SELECT * FROM dp_payments WHERE order_id = ? ORDER BY id DESC",
       [orderId],
     );
+    const [[invoice]] = await db.execute(
+      `SELECT id, invoice_number, invoice_date, due_date, total_amount, paid_amount,
+              credit_note_deduction, status
+       FROM invoices
+       WHERE order_id = ?
+       LIMIT 1`,
+      [orderId],
+    );
+    let invoicePayments = [];
+    if (invoice) {
+      const [ipRows] = await db.execute(
+        `SELECT id, invoice_id, payment_number, payment_date, amount_paid,
+                payment_method, payment_proof_url, verification_status, notes, created_at
+         FROM invoice_payments
+         WHERE invoice_id = ?
+         ORDER BY id DESC`,
+        [invoice.id],
+      );
+      invoicePayments = ipRows;
+    }
     const [trackingLogs] = await db.execute(
       `SELECT id, stage, affected_quantity, status_description, updated_at
        FROM po_tracking_logs
@@ -171,6 +191,8 @@ async function getOrderDetail(req, res) {
         negotiations,
         contract: contract || null,
         dp_payments: dpPayments,
+        invoice: invoice || null,
+        invoice_payments: invoicePayments,
         tracking_logs: trackingLogs || [],
         site_visits: siteVisits,
       },
