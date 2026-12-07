@@ -287,18 +287,6 @@ INSERT INTO offcuts (id, material_id, customer_id, length_mm, width_mm, grain_or
     -- Offcut dikunci sebagai bahan replacement RMA-2026-003 (PO 3, customer ERM)
     (9, 4, 3, 1100.00, 320.00, 'lengthwise', 'reserved', 'RAK-C1', '2026-11-21 10:00:00');
 
-UPDATE offcuts SET allocated_to_rma_id = 3 WHERE id = 9;
-
-INSERT INTO consignment_usage (id, consignment_receipt_id, order_id, used_quantity, usage_type, rma_request_id, used_at) VALUES
-    (1, 1, 1, 35, 'regular_po', NULL, '2026-09-05 08:30:00'),
-    (2, 2, 1, 25, 'regular_po', NULL, '2026-09-05 08:35:00'),
-    (3, 3, 2, 30, 'regular_po', NULL, '2026-09-12 09:00:00'),
-    (4, 4, 3, 25, 'regular_po', NULL, '2026-09-03 10:00:00'),
-    (5, 1, 4, 60, 'regular_po', NULL, '2026-10-18 08:30:00'),
-    (6, 3, 5, 40, 'regular_po', NULL, '2026-11-08 09:15:00'),
-    -- Pemakaian konsinyasi untuk pengganti klaim RMA (usage_type rma_replacement)
-    (7, 4, 3, 3, 'rma_replacement', 3, '2026-11-22 09:30:00');
-
 -- ============================================================================
 -- 12. CUTTING JOBS & CUTTING PATTERNS 2D (TERMASUK JOB AKTIF & PENDING HARI INI)
 -- ============================================================================
@@ -387,6 +375,18 @@ INSERT INTO rma_requests (id, rma_number, order_id, delivery_id, customer_id, re
     (3, 'RMA-2026-003', 3, 4, 3, '2026-11-20 09:50:00', '/uploads/rma/rma_003_side.jpg', '[defect_quantity: 3] 3 unit side panel tergores permukaan saat packing.', 'verified', 'replacement', 0.00, 'replacement', 'internal_offcut'),
     -- Showcase RMA replacement tanggungan pabrik (konsinyasi customer habis)
     (4, 'RMA-2026-004', 4, 5, 1, '2026-12-03 14:25:00', '/uploads/rma/rma_004_corner.jpg', '[defect_quantity: 2] 2 unit corner dovetail pecah saat pengiriman kloter 1.', 'verified', 'replacement', 0.00, 'replacement', 'company_expense');
+
+UPDATE offcuts SET allocated_to_rma_id = 3 WHERE id = 9;
+
+INSERT INTO consignment_usage (id, consignment_receipt_id, order_id, used_quantity, usage_type, rma_request_id, used_at) VALUES
+    (1, 1, 1, 35, 'regular_po', NULL, '2026-09-05 08:30:00'),
+    (2, 2, 1, 25, 'regular_po', NULL, '2026-09-05 08:35:00'),
+    (3, 3, 2, 30, 'regular_po', NULL, '2026-09-12 09:00:00'),
+    (4, 4, 3, 25, 'regular_po', NULL, '2026-09-03 10:00:00'),
+    (5, 1, 4, 60, 'regular_po', NULL, '2026-10-18 08:30:00'),
+    (6, 3, 5, 40, 'regular_po', NULL, '2026-11-08 09:15:00'),
+    -- Pemakaian konsinyasi untuk pengganti klaim RMA (usage_type rma_replacement)
+    (7, 4, 3, 3, 'rma_replacement', 3, '2026-11-22 09:30:00');
 
 -- ============================================================================
 -- 16. LIVE PO TRACKING LOGS & OPERATOR ACTIVITY LOGS

@@ -2,7 +2,7 @@
 // Entry point – starts the Express app
 // ---------------------------------------------------------------
 const app = require("./app");
-// const { runStartupMigrations } = require('./config/migrations');
+const { runStartupMigrations } = require("./config/migrations");
 
 const PORT = process.env.PORT || 4000;
 
