@@ -167,6 +167,7 @@ async function sendRmaToOperator(req, res) {
 
     const [[rma]] = await connection.execute(
       `SELECT r.id, r.rma_number, r.order_id, r.verification_status, r.action_type,
+              r.resolution_type,
               o.order_number
        FROM rma_requests r
        JOIN orders o ON o.id = r.order_id
@@ -184,7 +185,23 @@ async function sendRmaToOperator(req, res) {
       await connection.rollback();
       return res.status(409).json({
         success: false,
-        message: "Klaim RMA harus di-acknowledge terlebih dahulu sebelum dikirim ke Operator.",
+        message: "Retur harus disetujui (Yes) terlebih dahulu sebelum dikirim ke Operator.",
+      });
+    }
+    if (!rma.resolution_type) {
+      await connection.rollback();
+      return res.status(409).json({
+        success: false,
+        message:
+          "Tentukan Penanganan Retur terlebih dahulu (Produksi Ulang / Potong Tagihan) sebelum mengirim ke Operator.",
+      });
+    }
+    if (rma.resolution_type === "credit_note") {
+      await connection.rollback();
+      return res.status(409).json({
+        success: false,
+        message:
+          "Retur ini diselesaikan dengan Potong Tagihan (Credit Note) — tidak perlu dikirim ke Operator.",
       });
     }
 

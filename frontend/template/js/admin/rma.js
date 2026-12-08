@@ -41,15 +41,15 @@ document.addEventListener("DOMContentLoaded", () => {
 
   function statusBadge(row) {
     if (row.verification_status === "pending") {
-      return `<span class="production-status waiting">Menunggu Review</span>`;
+      return `<span class="production-status waiting">Menunggu Verifikasi (Setujui/Tolak)</span>`;
     }
     if (row.verification_status === "rejected") {
-      return `<span class="production-status" style="background:#fee2e2;color:#991b1b">Ditolak</span>`;
+      return `<span class="production-status" style="background:#fee2e2;color:#991b1b">Retur Ditolak</span>`;
     }
     if (row.rework_job_number) {
       return `<span class="production-status progress">Rework: ${esc(row.rework_job_number)} (${esc(row.rework_job_status)})</span>`;
     }
-    return `<span class="production-status done">Di-acknowledge (Menunggu Kirim ke Operator)</span>`;
+    return `<span class="production-status done">Disetujui (Menunggu Kirim ke Operator)</span>`;
   }
 
   function renderRows(rows) {
@@ -58,7 +58,7 @@ document.addEventListener("DOMContentLoaded", () => {
     verifiedEl.textContent = `${rows.filter((r) => r.verification_status === "verified").length} Tiket`;
 
     if (!rows.length) {
-      tableBody.innerHTML = '<tr><td colspan="7">Belum ada tiket klaim RMA dari customer.</td></tr>';
+      tableBody.innerHTML = '<tr><td colspan="7">Belum ada tiket Retur Barang dari customer.</td></tr>';
       return;
     }
 
@@ -71,12 +71,12 @@ document.addEventListener("DOMContentLoaded", () => {
         if (r.verification_status === "pending") {
           actions = `
             <div style="display:flex;gap:.4rem;flex-wrap:wrap">
-              <button type="button" class="po-detail-button" data-ack="${r.id}" style="background:#065f46;color:#fff">Acknowledge &amp; Minta Retur</button>
-              <button type="button" class="po-detail-button" data-reject="${r.id}" style="color:#ef4444">Tolak</button>
+              <button type="button" class="po-detail-button" data-ack="${r.id}" style="background:#065f46;color:#fff">Setujui Retur (Yes)</button>
+              <button type="button" class="po-detail-button" data-reject="${r.id}" style="color:#ef4444">Tolak Retur (No)</button>
             </div>`;
         } else if (r.verification_status === "verified" && !r.resolution_type) {
-          actions = `<button type="button" class="po-detail-button" data-resolve="${r.id}" style="background:#b45309;color:#fff">Selesaikan Klaim (Resolusi)</button>
-            <button type="button" class="po-detail-button" data-rework="${r.id}" style="background:#1e40af;color:#fff">Kirim ke Operator (Rework)</button>`;
+          actions = `<button type="button" class="po-detail-button" data-resolve="${r.id}" style="background:#b45309;color:#fff">Tentukan Penanganan Retur</button>
+            <small style="display:block;margin-top:.3rem;color:#64748b">Tentukan penanganan dulu sebelum kirim ke Operator.</small>`;
         } else if (
           r.verification_status === "verified" &&
           r.action_type === "replacement" &&
@@ -91,18 +91,18 @@ document.addEventListener("DOMContentLoaded", () => {
 
         const resolutionLabel =
           r.resolution_type === "credit_note"
-            ? `Credit Note<br><small style="color:#b91c1c;font-weight:700">-${formatRupiah(r.credit_note_amount)}</small>`
+            ? `Potong Tagihan (Credit Note)<br><small style="color:#b91c1c;font-weight:700">-${formatRupiah(r.credit_note_amount)}</small>`
             : r.resolution_type === "replacement"
-              ? `Replacement<br><small style="color:#065f46">Bahan: ${esc(
+              ? `Produksi Ulang<br><small style="color:#065f46">Bahan: ${esc(
                   r.material_source === "internal_offcut"
                     ? "Offcut Internal"
                     : r.material_source === "customer_consignment"
-                      ? "Konsinyasi Customer"
-                      : "Tanggungan Pabrik",
+                      ? "Bahan Titipan Customer"
+                      : "Pengadaan Tanggungan Pabrik",
                 )}</small>`
               : r.action_type === "credit_note"
-                ? "Credit Note"
-                : "Replacement";
+                ? "Potong Tagihan (Credit Note)"
+                : "Produksi Ulang";
 
         return `
           <tr>
@@ -134,7 +134,52 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   }
 
-  // Modal resolusi cerdas: stok real-time + pilihan replacement/credit note.
+  // Modal verifikasi (Yes/No) dengan catatan wajib untuk penolakan.
+  async function openVerifyModal(rmaId, action) {
+    const isApprove = action === "acknowledge";
+    const modal = document.createElement("div");
+    modal.style.cssText =
+      "position:fixed;inset:0;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;z-index:9999";
+    modal.innerHTML = `
+      <div style="background:#fff;border-radius:14px;max-width:520px;width:92%;max-height:88vh;overflow:auto;padding:1.5rem">
+        <h3 style="margin:0 0 .4rem;font-size:1.05rem">${isApprove ? "Setujui Retur (Yes)" : "Tolak Retur (No)"}</h3>
+        <p style="margin:0 0 1rem;font-size:.82rem;color:#475569">${isApprove
+          ? "Retur disetujui &amp; customer diminta mengirim balik barang cacat untuk diproses ulang."
+          : "Retur ditolak. Catatan penolakan <strong>wajib</strong> diisi sebagai dasar keputusan untuk customer."}</p>
+        <label style="display:block;font-size:.78rem;font-weight:700;margin-bottom:.35rem">${isApprove ? "Catatan / Instruksi Pengembalian:" : "Catatan Penolakan (Wajib):"}</label>
+        <textarea id="verifyNote" rows="4" style="width:100%;box-sizing:border-box;border:1px solid #e2e8f0;border-radius:8px;padding:.6rem;font-size:.82rem" placeholder="${isApprove ? "Klaim disetujui. Mohon kirim balik barang ke pabrik untuk diproses ulang." : "Contoh: Bukti foto tidak menunjukkan cacat produksi; kerusakan terjadi setelah barang diterima."}"></textarea>
+        <p id="verifyNoteError" style="display:none;color:#b91c1c;font-size:.76rem;margin:.4rem 0 0">Catatan penolakan wajib diisi.</p>
+        <div style="display:flex;gap:.6rem;justify-content:flex-end;margin-top:1rem">
+          <button type="button" data-vopt="cancel" style="background:transparent;color:#64748b;border:none;cursor:pointer;padding:.5rem .8rem">Batal</button>
+          <button type="button" data-vopt="${action}" style="background:${isApprove ? "#065f46" : "#b91c1c"};color:#fff;border:none;border-radius:8px;padding:.5rem 1rem;font-weight:700;cursor:pointer">${isApprove ? "Setujui (Yes)" : "Tolak (No)"}</button>
+        </div>
+      </div>`;
+    document.body.appendChild(modal);
+
+    modal.addEventListener("click", async (ev) => {
+      const opt = ev.target.closest("button[data-vopt]")?.dataset.vopt;
+      if (!opt) return;
+      if (opt === "cancel") return modal.remove();
+      const note = modal.querySelector("#verifyNote").value.trim();
+      if (!isApprove && !note) {
+        modal.querySelector("#verifyNoteError").style.display = "block";
+        return;
+      }
+      try {
+        const res = await request(`/api/admin/rma/${rmaId}/acknowledge`, {
+          method: "PATCH",
+          body: JSON.stringify({ action, admin_notes: note }),
+        });
+        notify(res.message);
+        modal.remove();
+        await loadRma();
+      } catch (err) {
+        notify(err.message);
+      }
+    });
+  }
+
+  // Modal resolusi cerdas: stok real-time + pilihan penanganan retur.
   async function openResolveModal(rmaId) {
     let ctx;
     try {
@@ -150,20 +195,23 @@ document.addEventListener("DOMContentLoaded", () => {
       "position:fixed;inset:0;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;z-index:9999";
     modal.innerHTML = `
       <div style="background:#fff;border-radius:14px;max-width:560px;width:92%;max-height:88vh;overflow:auto;padding:1.5rem">
-        <h3 style="margin:0 0 .4rem;font-size:1.05rem">Penyelesaian Klaim ${esc(ctx.rma.rma_number)}</h3>
+        <h3 style="margin:0 0 .4rem;font-size:1.05rem">Penanganan Retur ${esc(ctx.rma.rma_number)}</h3>
         <p style="margin:0 0 1rem;font-size:.82rem;color:#475569">PO ${esc(ctx.rma.order_number)} — ${esc(ctx.rma.material_name || "-")}</p>
         <div style="background:#f1f5f9;border-radius:10px;padding:.85rem;font-size:.84rem;margin-bottom:1rem">
-          <strong>Stok Real-Time</strong>
+          <strong>Cek Otomatis Ketersediaan Bahan</strong>
           <ul style="margin:.4rem 0 0;padding-left:1.1rem">
-            ${ctx.consignment.map((c) => `<li>Konsinyasi ${esc(c.material_name)}: <strong>${c.balance} lembar</strong></li>`).join("") || "<li>Konsinyasi customer: <strong>0 lembar (habis)</strong></li>"}
-            ${ctx.offcuts.map((o) => `<li>Offcut cocok ${esc(o.material_name)}: ${o.length_mm}×${o.width_mm} mm</li>`).join("") || "<li>Offcut internal cocok: <strong>tidak ada</strong></li>"}
+            ${ctx.consignment.map((c) => `<li>Bahan titipan customer ${esc(c.material_name)}: <strong>${c.balance} lembar</strong></li>`).join("") || "<li>Bahan titipan customer: <strong>0 lembar (habis)</strong></li>"}
+            ${ctx.offcuts.map((o) => `<li>Stok offcut cocok ${esc(o.material_name)}: ${o.length_mm}×${o.width_mm} mm</li>`).join("") || "<li>Stok offcut cocok: <strong>tidak ada</strong></li>"}
           </ul>
+          <p style="margin:.6rem 0 0;font-size:.78rem;color:#475569">Jika bahan customer tidak cukup untuk produksi ulang, pilih salah satu opsi di bawah.</p>
         </div>
+        <div id="resolveErrorBox" style="display:none;background:#fef2f2;border:1px solid #fecaca;border-radius:10px;padding:.75rem .9rem;margin-bottom:1rem;font-size:.82rem;color:#991b1b"></div>
         <div style="display:flex;flex-direction:column;gap:.6rem">
-          <button type="button" data-opt="internal_offcut" style="background:#065f46;color:#fff;border:none;border-radius:8px;padding:.6rem;font-weight:700;cursor:pointer">🔧 Replacement — Pakai Offcut Internal</button>
-          <button type="button" data-opt="company_expense" style="background:#1e40af;color:#fff;border:none;border-radius:8px;padding:.6rem;font-weight:700;cursor:pointer">🏭 Replacement — Tanggungan Pabrik</button>
-          <button type="button" data-opt="customer_consignment" style="background:#475569;color:#fff;border:none;border-radius:8px;padding:.6rem;font-weight:700;cursor:pointer">📦 Replacement — Pakai Konsinyasi Customer</button>
-          <button type="button" data-opt="credit_note" style="background:#b91c1c;color:#fff;border:none;border-radius:8px;padding:.6rem;font-weight:700;cursor:pointer">💸 Terbitkan Credit Note (potong tagihan)</button>
+          <button type="button" data-opt="internal_offcut" style="background:#065f46;color:#fff;border:none;border-radius:8px;padding:.6rem;font-weight:700;cursor:pointer">🔧 Produksi Ulang — Pakai Offcut Internal</button>
+          <button type="button" data-opt="customer_consignment" style="background:#475569;color:#fff;border:none;border-radius:8px;padding:.6rem;font-weight:700;cursor:pointer">📦 Produksi Ulang — Pakai Bahan Titipan Customer</button>
+          <button type="button" data-opt="credit_note" style="background:#b91c1c;color:#fff;border:none;border-radius:8px;padding:.6rem;font-weight:700;cursor:pointer">💸 Potong Tagihan (Credit Note) pada Invoice Terkait</button>
+          <button type="button" data-opt="topup" style="background:#1d4ed8;color:#fff;border:none;border-radius:8px;padding:.6rem;font-weight:700;cursor:pointer">📝 Minta Customer Ajukan PO Baru Penambah Bahan</button>
+          <button type="button" data-opt="company_expense" style="background:#1e40af;color:#fff;border:none;border-radius:8px;padding:.6rem;font-weight:700;cursor:pointer">🏭 Pengadaan Bahan Tanggungan Pabrik</button>
           <button type="button" data-opt="cancel" style="background:transparent;color:#64748b;border:none;cursor:pointer">Batal</button>
         </div>
       </div>`;
@@ -173,6 +221,14 @@ document.addEventListener("DOMContentLoaded", () => {
       const opt = ev.target.closest("button[data-opt]")?.dataset.opt;
       if (!opt) return;
       if (opt === "cancel") return modal.remove();
+      if (opt === "topup") {
+        // PO Tambah Bahan dibuat customer lewat halaman Pengajuan PO.
+        modal.remove();
+        notify(
+          "Silakan minta customer mengajukan PO baru dengan jenis 'PO Baru - Tambah Bahan / Susulan dari PO Sebelumnya' di halaman Pengajuan PO. PO tersebut akan muncul berbadge 'PO Tambah Bahan' di menu Transaksi PO.",
+        );
+        return;
+      }
       try {
         const body =
           opt === "credit_note"
@@ -182,11 +238,19 @@ document.addEventListener("DOMContentLoaded", () => {
           method: "POST",
           body: JSON.stringify(body),
         });
-        notify(res.message || "Klaim diselesaikan.");
+        notify(res.message || "Retur diselesaikan.");
         modal.remove();
         await loadRma();
       } catch (err) {
-        notify(err.message);
+        // Tampilkan error 409 (stok kurang / offcut habis) langsung di dalam modal.
+        const box = modal.querySelector("#resolveErrorBox");
+        if (box) {
+          box.innerHTML = `<strong>⚠️ Penanganan gagal:</strong> ${esc(err.message)}<br><small>Pilih opsi lain di bawah — tiket retur tetap terbuka.</small>`;
+          box.style.display = "block";
+          box.scrollIntoView({ behavior: "smooth", block: "center" });
+        } else {
+          notify(err.message);
+        }
       }
     });
   }
@@ -203,41 +267,12 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     if (ackBtn) {
-      const note = prompt(
-        "Catatan/instruksi pengembalian barang untuk customer:",
-        "Klaim disetujui. Mohon kirim balik barang yang diklaim ke pabrik untuk diproses ulang.",
-      );
-      if (note === null) return;
-      ackBtn.disabled = true;
-      try {
-        const res = await request(`/api/admin/rma/${ackBtn.dataset.ack}/acknowledge`, {
-          method: "PATCH",
-          body: JSON.stringify({ action: "acknowledge", admin_notes: note }),
-        });
-        notify(res.message);
-        await loadRma();
-      } catch (err) {
-        ackBtn.disabled = false;
-        notify(err.message);
-      }
+      await openVerifyModal(Number(ackBtn.dataset.ack), "acknowledge");
       return;
     }
 
     if (rejectBtn) {
-      const note = prompt("Alasan penolakan klaim:", "Bukti klaim tidak sesuai.");
-      if (note === null) return;
-      rejectBtn.disabled = true;
-      try {
-        const res = await request(`/api/admin/rma/${rejectBtn.dataset.reject}/acknowledge`, {
-          method: "PATCH",
-          body: JSON.stringify({ action: "reject", admin_notes: note }),
-        });
-        notify(res.message);
-        await loadRma();
-      } catch (err) {
-        rejectBtn.disabled = false;
-        notify(err.message);
-      }
+      await openVerifyModal(Number(rejectBtn.dataset.reject), "reject");
       return;
     }
 

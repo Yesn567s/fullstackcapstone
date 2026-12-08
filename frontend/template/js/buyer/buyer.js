@@ -1,6 +1,6 @@
-/**
+﻿/**
  * ==============================================================================
- * CV. SUMBER ARTHA — BUYER PORTAL JAVASCRIPT
+ * CV. SUMBER ARTHA â€” BUYER PORTAL JAVASCRIPT
  * Terhubung ke Backend API (/api/customer/*) untuk seluruh alur MTO (Tahap 1 - 8)
  * ==============================================================================
  */
@@ -30,7 +30,7 @@ const ORDER_STATUS_META = {
     pillClass: "status-dp-pending",
   },
   ready_for_production: {
-    label: "DP Terverifikasi — Siap Produksi",
+    label: "DP Terverifikasi â€” Siap Produksi",
     pillClass: "status-ready",
   },
   in_production: {
@@ -418,8 +418,8 @@ async function hydrateBuyerData() {
           (s) => `
           <div style="display:flex;justify-content:space-between;align-items:center;gap:1rem;flex-wrap:wrap;">
             <div>
-              <strong style="color:#b91c1c;">⚠ PO ${escHtml(s.po_number || s.order_number)} menunggu bahan susulan</strong>
-              <div style="font-size:0.8rem;color:#7f1d1d;">Kekurangan ${Number(s.material_shortage_sheets || 0).toLocaleString("id-ID")} lembar — ${escHtml(s.material_shortage_note || "saldo konsinyasi kurang")}</div>
+              <strong style="color:#b91c1c;">âš  PO ${escHtml(s.po_number || s.order_number)} menunggu bahan susulan</strong>
+              <div style="font-size:0.8rem;color:#7f1d1d;">Kekurangan ${Number(s.material_shortage_sheets || 0).toLocaleString("id-ID")} lembar â€” ${escHtml(s.material_shortage_note || "saldo konsinyasi kurang")}</div>
             </div>
             <a href="/api/admin/orders/${s.id}/material-shortage-report" target="_blank" rel="noopener" style="background:#b91c1c;color:#fff;text-decoration:none;border-radius:8px;padding:0.5rem 0.9rem;font-weight:700;font-size:0.78rem;">Unduh Bukti Potong 2D</a>
           </div>`,
@@ -552,7 +552,7 @@ async function hydrateBuyerData() {
 }
 
 // ----------------------------------------------------------------------------
-// 1b. MTO Workflow Stepper — render dinamis berdasarkan order.status
+// 1b. MTO Workflow Stepper â€” render dinamis berdasarkan order.status
 // ----------------------------------------------------------------------------
 const MTO_STEP_LABELS = [
   "1. Pengajuan & Drawing",
@@ -561,7 +561,7 @@ const MTO_STEP_LABELS = [
   "4. DP & Bahan Baku",
   "5. Produksi & QC",
   "6. Terima Barang",
-  "7. Cek & Klaim RMA",
+  "7. Cek & Retur Barang",
   "8. Invoice & TOP 90",
 ];
 
@@ -604,8 +604,8 @@ function resolveMtoStepperState(order, contextData = {}) {
   const progressPercent = ((currentStep - 1) / 7) * 100;
   const isFullyComplete = completedSteps >= 8;
   const headerText = isFullyComplete
-    ? "Alur Pemesanan MTO — Selesai (8 dari 8)"
-    : `Alur Pemesanan MTO — Langkah ${currentStep} dari 8`;
+    ? "Alur Pemesanan MTO â€” Selesai (8 dari 8)"
+    : `Alur Pemesanan MTO â€” Langkah ${currentStep} dari 8`;
 
   return { currentStep, completedSteps, progressPercent, isFullyComplete, headerText };
 }
@@ -626,7 +626,7 @@ function renderMtoStepper(order, contextData = {}) {
     if (!node) return;
     stepEl.classList.toggle("completed", stepNo <= state.completedSteps);
     stepEl.classList.toggle("active", stepNo === state.currentStep && !state.isFullyComplete);
-    node.textContent = stepNo <= state.completedSteps ? "✓" : String(stepNo);
+    node.textContent = stepNo <= state.completedSteps ? "âœ“" : String(stepNo);
   });
 
   if (progressFill) progressFill.style.width = `${state.progressPercent}%`;
@@ -634,7 +634,7 @@ function renderMtoStepper(order, contextData = {}) {
 
   if (subtitleEl) {
     if (!order) {
-      subtitleEl.textContent = "Belum ada PO aktif — ajukan pesanan baru";
+      subtitleEl.textContent = "Belum ada PO aktif â€” ajukan pesanan baru";
     } else {
       const poLabel = order.po_number && order.po_number !== order.order_number
         ? `${order.po_number} (${order.order_number})`
@@ -645,7 +645,7 @@ function renderMtoStepper(order, contextData = {}) {
       const topDays = Number(order.top_days ?? 0);
       const termLabel = topDays > 0 ? `TOP ${topDays} Hari` : "Pembayaran Penuh di Muka";
       const dpLabel = dpPercent > 0 ? `DP ${dpPercent}%` : "Tanpa DP";
-      subtitleEl.textContent = `${poLabel} • ${dpLabel} • ${termLabel}`;
+      subtitleEl.textContent = `${poLabel} â€¢ ${dpLabel} â€¢ ${termLabel}`;
     }
   }
 }
@@ -759,7 +759,7 @@ function initCalculator() {
 
     if (P <= 0 || L <= 0 || T <= 0 || Qty <= 0) {
       [resSheets, resWaste, resUnitCost, resTotal].forEach((el) => {
-        if (el) el.textContent = "—";
+        if (el) el.textContent = "â€”";
       });
       return;
     }
@@ -768,10 +768,10 @@ function initCalculator() {
 
     if (resSheets) resSheets.textContent = `${est.sheets} Lembar Standar`;
     if (resWaste) {
-      resWaste.textContent = `± ${est.wastePct.toFixed(1)}% Waste (${est.yieldPct.toFixed(1)}% Efisiensi)`;
+      resWaste.textContent = `Â± ${est.wastePct.toFixed(1)}% Waste (${est.yieldPct.toFixed(1)}% Efisiensi)`;
     }
     if (resSheetBadge) {
-      resSheetBadge.textContent = `${CALC_SHEET_W}×${CALC_SHEET_L} mm`;
+      resSheetBadge.textContent = `${CALC_SHEET_W}Ã—${CALC_SHEET_L} mm`;
     }
 
     // Penawaran customer (> 0) jadi acuan utama; kosong -> estimasi sistem per tier.
@@ -813,6 +813,39 @@ function initFormSubmissions() {
   // Halaman pengajuan: stepper default ke langkah 1 (draft, tanpa order aktif).
   if (document.getElementById("mtoWorkflowStepper")) {
     renderMtoStepper(null);
+  }
+
+  // Jenis pengajuan PO: reguler vs PO penambah bahan (material_topup).
+  const poCategorySelect = document.getElementById("poCategorySelect");
+  const parentPoGroup = document.getElementById("parentPoGroup");
+  const parentPoSelect = document.getElementById("parentPoSelect");
+  if (poCategorySelect && parentPoGroup && parentPoSelect) {
+    const loadParentOptions = async () => {
+      try {
+        const res = await apiRequest("/api/customer/orders");
+        const orders = (res.data || []).filter(
+          (o) => o.status === "waiting_for_material" || o.status === "in_production" || o.status === "ready_for_production",
+        );
+        parentPoSelect.innerHTML = orders.length
+          ? orders
+              .map(
+                (o) =>
+                  `<option value="${o.id}">${escHtml(o.po_number || o.order_number)} â€” ${escHtml(o.status)}${Number(o.material_shortage_sheets) > 0 ? ` (kurang ${o.material_shortage_sheets} lembar)` : ""}</option>`,
+              )
+              .join("")
+          : '<option value="">Tidak ada PO yang menunggu tambahan bahan</option>';
+      } catch {
+        parentPoSelect.innerHTML = '<option value="">Gagal memuat daftar PO</option>';
+      }
+    };
+    poCategorySelect.addEventListener("change", () => {
+      const isTopup = poCategorySelect.value === "material_topup";
+      parentPoGroup.style.display = isTopup ? "" : "none";
+      if (isTopup && !parentPoSelect.dataset.loaded) {
+        parentPoSelect.dataset.loaded = "1";
+        loadParentOptions();
+      }
+    });
   }
 
   let selectedDrawingFile = null;
@@ -860,7 +893,7 @@ function initFormSubmissions() {
         const dynamicOptions = materials
           .map(
             (m) =>
-              `<option value="${m.id}" data-name="${escHtml(m.material_name)}">${escHtml(m.material_name)} (${escHtml(m.material_code)} - ${Number(m.default_width_mm || 1220)}×${Number(m.default_length_mm || 2440)} mm)</option>`,
+              `<option value="${m.id}" data-name="${escHtml(m.material_name)}">${escHtml(m.material_name)} (${escHtml(m.material_code)} - ${Number(m.default_width_mm || 1220)}Ã—${Number(m.default_length_mm || 2440)} mm)</option>`,
           )
           .join("");
         matSelect.innerHTML = dynamicOptions + matSelect.innerHTML;
@@ -930,6 +963,10 @@ function initFormSubmissions() {
         fd.append("items", JSON.stringify(itemsPayload));
         if (poNumber) fd.append("po_number", poNumber);
         if (notes) fd.append("notes", notes);
+        if (poCategorySelect) fd.append("po_category", poCategorySelect.value);
+        if (poCategorySelect?.value === "material_topup" && parentPoSelect?.value) {
+          fd.append("parent_order_id", parentPoSelect.value);
+        }
         const fileToUpload = selectedDrawingFile || fileInput?.files?.[0];
         if (fileToUpload) fd.append("drawing_file", fileToUpload);
 
@@ -1015,7 +1052,7 @@ function initQuotationContractPage() {
 
       if (!ordersList.length) {
         setEmptyOrErrorState(
-          "Belum ada PO — silakan ajukan PO baru",
+          "Belum ada PO â€” silakan ajukan PO baru",
           "Belum Ada PO",
           "status-draft",
           'Belum ada pesanan PO pada akun ini. <a href="pengajuan-po.html" style="color:var(--wood-primary);font-weight:700;">Ajukan PO Baru &rarr;</a>',
@@ -1030,7 +1067,7 @@ function initQuotationContractPage() {
             o.po_number && o.po_number !== o.order_number
               ? `${o.po_number} (${o.order_number})`
               : o.order_number;
-          return `<option value="${o.id}">${escHtml(displayCode)} — ${escHtml(meta.label)}</option>`;
+          return `<option value="${o.id}">${escHtml(displayCode)} â€” ${escHtml(meta.label)}</option>`;
         })
         .join("");
 
@@ -1057,7 +1094,7 @@ function initQuotationContractPage() {
       const isAuthErr = err.status === 401 || err.status === 403;
       setEmptyOrErrorState(
         isAuthErr
-          ? "Sesi login tidak aktif — silakan login"
+          ? "Sesi login tidak aktif â€” silakan login"
           : "Gagal memuat daftar PO",
         isAuthErr ? "Perlu Login" : "Gagal Memuat",
         "status-draft",
@@ -1140,7 +1177,7 @@ function initQuotationContractPage() {
                 <div style="margin-top:0.35rem;">
                   <strong>${escHtml(it.drawer_type_code)}</strong>
                   ${it.material_name ? `(${escHtml(it.material_name)})` : ""}
-                  &bull; ${Number(it.finished_length_mm)}×${Number(it.finished_width_mm)}×${Number(it.finished_height_mm)} mm
+                  &bull; ${Number(it.finished_length_mm)}Ã—${Number(it.finished_width_mm)}Ã—${Number(it.finished_height_mm)} mm
                   &bull; <strong>${Number(it.quantity).toLocaleString("id-ID")} unit</strong>
                 </div>`,
               )
@@ -1181,7 +1218,7 @@ function initQuotationContractPage() {
             const subtotal = unitPrice * Number(it.quantity || 0);
             return `
               <div class="quotation-row">
-                <span>${escHtml(it.drawer_type_code)} (${Number(it.quantity).toLocaleString("id-ID")} × ${formatRupiah(unitPrice)})</span>
+                <span>${escHtml(it.drawer_type_code)} (${Number(it.quantity).toLocaleString("id-ID")} Ã— ${formatRupiah(unitPrice)})</span>
                 <strong>${formatRupiah(subtotal)}</strong>
               </div>`;
           })
@@ -1288,7 +1325,7 @@ function initQuotationContractPage() {
       if (contractSignedNotice) {
         if (detail.contract) {
           contractSignedNotice.classList.remove("hidden");
-          contractSignedNotice.innerHTML = `✓ Kontrak tercatat oleh <strong>${escHtml(detail.contract.signer_name || "-")}</strong> pada ${escHtml(formatDateId(detail.contract.approved_at))}.`;
+          contractSignedNotice.innerHTML = `âœ“ Kontrak tercatat oleh <strong>${escHtml(detail.contract.signer_name || "-")}</strong> pada ${escHtml(formatDateId(detail.contract.approved_at))}.`;
         } else {
           contractSignedNotice.classList.add("hidden");
         }
@@ -1313,17 +1350,17 @@ function initQuotationContractPage() {
             dpStatusBanner.style.background = "#ECFDF5";
             dpStatusBanner.style.border = "1px solid #86EFAC";
             dpStatusBanner.style.color = "#166534";
-            dpStatusBanner.textContent = `✓ DP sebesar ${formatRupiah(latestDp.paid_amount)} telah diverifikasi Admin.`;
+            dpStatusBanner.textContent = `âœ“ DP sebesar ${formatRupiah(latestDp.paid_amount)} telah diverifikasi Admin.`;
           } else if (latestDp.verification_status === "rejected") {
             dpStatusBanner.style.background = "#FEF2F2";
             dpStatusBanner.style.border = "1px solid #FCA5A5";
             dpStatusBanner.style.color = "#991B1B";
-            dpStatusBanner.textContent = `✕ Bukti DP ditolak Admin: ${latestDp.rejection_notes || "Silakan unggah ulang bukti transfer yang valid."}`;
+            dpStatusBanner.textContent = `âœ• Bukti DP ditolak Admin: ${latestDp.rejection_notes || "Silakan unggah ulang bukti transfer yang valid."}`;
           } else {
             dpStatusBanner.style.background = "#FFFBEB";
             dpStatusBanner.style.border = "1px solid #FDE68A";
             dpStatusBanner.style.color = "#92400E";
-            dpStatusBanner.textContent = `⏳ Bukti DP sebesar ${formatRupiah(latestDp.paid_amount)} sudah dikirim dan sedang menunggu verifikasi Admin.`;
+            dpStatusBanner.textContent = `â³ Bukti DP sebesar ${formatRupiah(latestDp.paid_amount)} sudah dikirim dan sedang menunggu verifikasi Admin.`;
           }
         } else {
           dpStatusBanner.classList.add("hidden");
@@ -1519,7 +1556,7 @@ function initConsignmentTracking() {
 
     acceptanceBox.style.display = "block";
     if (finalAccepted) {
-      acceptanceTitle.textContent = "✓ Barang Sudah Diterima & Di-ACC Final";
+      acceptanceTitle.textContent = "âœ“ Barang Sudah Diterima & Di-ACC Final";
       acceptanceSubtitle.textContent =
         "Pesanan dinyatakan sesuai ekspektasi. Invoice penagihan TOP 90 Hari akan tersedia di Tahap 8.";
       if (btnAcceptFinal) {
@@ -1541,14 +1578,14 @@ function initConsignmentTracking() {
 
     if (pendingRmaCount > 0) {
       acceptanceTitle.textContent =
-        "Ada Tiket Klaim RMA yang Sedang Ditinjau Admin";
+        "Ada Tiket Retur Barang yang Sedang Ditinjau Admin";
       acceptanceSubtitle.textContent =
-        "Selesaikan proses klaim RMA terlebih dahulu (atau tunggu pengiriman pengganti) sebelum melakukan ACC Final.";
+        "Selesaikan proses retur barang terlebih dahulu (atau tunggu pengiriman pengganti) sebelum melakukan ACC Final.";
     } else {
       acceptanceTitle.textContent =
         "Barang sudah diterima. Apakah semua sudah sesuai ekspektasi?";
       acceptanceSubtitle.textContent =
-        "Jika ada yang ingin dikomplain, buat tiket klaim RMA di Tahap 7. Jika semua sudah sesuai, klik ACC Final agar Invoice dapat diterbitkan.";
+        "Jika ada yang ingin dikomplain, buat tiket Retur Barang di Tahap 7. Jika semua sudah sesuai, klik ACC Final agar Invoice dapat diterbitkan.";
     }
   }
 
@@ -1585,7 +1622,7 @@ function initConsignmentTracking() {
         if (qcPassed && !isPaid && order) {
           siteVisitHost.innerHTML = `
             <div style="margin-bottom:1rem;padding:1rem 1.15rem;border-radius:10px;border:1.5px solid #0ea5e9;background:#f0f9ff;color:#0c4a6e;">
-              <div style="font-weight:700;font-size:.92rem;margin-bottom:.35rem;">Produksi &amp; QC Selesai — Siap Cek Fisik / Pelunasan</div>
+              <div style="font-weight:700;font-size:.92rem;margin-bottom:.35rem;">Produksi &amp; QC Selesai â€” Siap Cek Fisik / Pelunasan</div>
               <p style="margin:0 0 .75rem;font-size:.84rem;line-height:1.5;">
                 Produksi &amp; QC selesai. Anda dapat datang langsung ke lokasi <strong>CV. Sumber Artha</strong> untuk mengecek barang, atau langsung melakukan pelunasan agar Surat Jalan dapat diterbitkan.
               </p>
@@ -1657,8 +1694,8 @@ function initConsignmentTracking() {
                 const stageLabel =
                   t.stage === "Cutting"
                     ? isPendingStage
-                      ? "Cutting — Belum Semua Selesai"
-                      : "Cutting — Semua Selesai"
+                      ? "Cutting â€” Belum Semua Selesai"
+                      : "Cutting â€” Semua Selesai"
                     : t.stage;
                 const timeLabel = t.updated_at
                   ? new Date(t.updated_at).toLocaleString("id-ID")
@@ -1709,7 +1746,7 @@ function initConsignmentTracking() {
               <td>
                 ${
                   isReceived
-                    ? "✓ Terkonfirmasi"
+                    ? "âœ“ Terkonfirmasi"
                     : `<button type="button" class="btn-chip" data-confirm-delivery="${d.id}" style="background:#2E6B4F;color:#fff;">Konfirmasi Terima</button>`
                 }
               </td>
@@ -1837,7 +1874,7 @@ function initConsignmentTracking() {
             return `
               <tr>
                 <td><strong>${escHtml(m.material_name)}</strong><br><small style="color:var(--text-muted);">${escHtml(m.material_code)}</small></td>
-                <td>1220 × 2440 mm</td>
+                <td>1220 Ã— 2440 mm</td>
                 <td>${received.toLocaleString("id-ID")} Lembar</td>
                 <td>${used.toLocaleString("id-ID")} Lembar</td>
                 <td><strong style="color:var(--status-success);">${remaining.toLocaleString("id-ID")} Lembar</strong></td>
@@ -1874,7 +1911,7 @@ function initConsignmentTracking() {
               <td>
                 ${
                   isPaid
-                    ? "✓ Lunas"
+                    ? "âœ“ Lunas"
                     : `<div style="display:flex;gap:0.4rem;flex-wrap:wrap;align-items:center;">
                          <input type="number" class="form-control inv-pay-amount" data-inv-id="${inv.id}" value="${Math.round(remaining)}" min="1" style="width:120px;padding:0.25rem 0.45rem;font-size:0.75rem;" />
                          <input type="file" class="form-control inv-pay-file" data-inv-id="${inv.id}" accept=".jpg,.jpeg,.png,.pdf" style="width:170px;padding:0.2rem;font-size:0.72rem;" />
@@ -1980,7 +2017,7 @@ function initRMAManager() {
       const rows = Array.isArray(res.data) ? res.data : [];
       if (!rows.length) {
         rmaTableBody.innerHTML =
-          '<tr><td colspan="5" style="text-align:center;color:var(--text-muted);padding:1rem;">Belum ada tiket klaim RMA.</td></tr>';
+          '<tr><td colspan="5" style="text-align:center;color:var(--text-muted);padding:1rem;">Belum ada tiket Retur Barang.</td></tr>';
         return;
       }
       rmaTableBody.innerHTML = rows
@@ -1996,7 +2033,7 @@ function initRMAManager() {
             <td>${escHtml(r.action_type || "-")}</td>
             <td><span class="status-pill ${r.verification_status === "verified" ? "status-completed" : r.verification_status === "rejected" ? "status-dp-pending" : "status-ready"}">${
               r.resolution_type === "credit_note"
-                ? `Credit Note — potongan tagihan ${formatRupiah(r.credit_note_amount)}`
+                ? `Credit Note â€” potongan tagihan ${formatRupiah(r.credit_note_amount)}`
                 : r.resolution_type === "replacement"
                   ? `Barang Pengganti dikirim (bahan: ${r.material_source === "internal_offcut" ? "offcut pabrik" : r.material_source === "customer_consignment" ? "konsinyasi Anda" : "tanggungan pabrik"})`
                   : r.verification_status === "verified"
@@ -2154,16 +2191,16 @@ async function initBuyerRejectionGuidance() {
       );
     }
 
-    // 3. Cek Klaim RMA Ditolak
+    // 3. Cek Retur Barang Ditolak
     const rmas = (rmaRes && rmaRes.success && Array.isArray(rmaRes.data)) ? rmaRes.data : [];
     const rejectedRma = rmas.find((r) => r.verification_status === "rejected");
     if (rejectedRma) {
       cards.push(
         buildRejectionGuidanceCard({
-          title: `Klaim RMA Ditolak (${rejectedRma.rma_number})`,
-          reason: rejectedRma.claim_reason || "Klaim RMA belum dapat disetujui.",
-          instruction: "Ajukan ulang klaim RMA dengan bukti foto/video yang lebih jelas atau hubungi tim Admin kami.",
-          ctaLabel: "Ajukan Ulang Klaim RMA \u2192",
+          title: `Retur Barang Ditolak (${rejectedRma.rma_number})`,
+          reason: rejectedRma.claim_reason || "Pengajuan Retur Barang belum dapat disetujui.",
+          instruction: "Ajukan ulang retur barang dengan bukti foto/video yang lebih jelas atau hubungi tim Admin kami.",
+          ctaLabel: "Ajukan Ulang Retur Barang \u2192",
           ctaHref: "tracking-tagihan.html#rma",
         }),
       );

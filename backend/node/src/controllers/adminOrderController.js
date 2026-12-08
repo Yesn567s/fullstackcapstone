@@ -32,6 +32,8 @@ async function listOrders(req, res) {
       `SELECT o.id, o.order_number, o.po_number, o.order_date, o.top_days,
               o.total_order_value, o.required_dp_percent, o.drawing_file_url,
               o.negotiation_round, o.status, c.company_name,
+              o.po_category, o.parent_order_id,
+              (SELECT p.po_number FROM orders p WHERE p.id = o.parent_order_id) AS parent_po_number,
               COALESCE((
                 SELECT SUM(oi.quantity) FROM order_items oi
                 WHERE oi.order_id = o.id
@@ -82,6 +84,8 @@ async function getOrderDetail(req, res) {
       `SELECT o.id, o.order_number, o.po_number, o.order_date, o.top_days,
               o.total_order_value, o.required_dp_percent, o.drawing_file_url,
               o.negotiation_round, o.agreed_at, o.agreed_by_role, o.notes, o.status,
+              o.po_category, o.parent_order_id,
+              (SELECT p.po_number FROM orders p WHERE p.id = o.parent_order_id) AS parent_po_number,
               o.customer_id, c.company_name, c.contact_person, c.email, c.phone
        FROM orders o
        JOIN customers c ON c.id = o.customer_id

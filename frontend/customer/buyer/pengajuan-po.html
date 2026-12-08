@@ -136,7 +136,7 @@
             </div>
             <div class="stepper-step">
               <div class="step-node">7</div>
-              <span class="step-label">7. Cek &amp; Klaim RMA</span>
+              <span class="step-label">7. Cek &amp; Retur Barang</span>
             </div>
             <div class="stepper-step">
               <div class="step-node">8</div>
@@ -229,6 +229,24 @@
                       <span style="position: absolute; right: 12px; font-size: 0.75rem; color: var(--text-light);">Rp</span>
                     </div>
                   </div>
+                </div>
+
+                <!-- Jenis Pengajuan PO -->
+                <div class="form-group" style="margin-bottom: 1.25rem;">
+                  <label class="form-label" for="poCategorySelect">JENIS PENGAJUAN PO</label>
+                  <select id="poCategorySelect" class="form-control select-control">
+                    <option value="regular">PO Pesanan Baru (Reguler)</option>
+                    <option value="material_topup">PO Baru - Tambah Bahan / Susulan dari PO Sebelumnya</option>
+                  </select>
+                </div>
+                <div class="form-group" id="parentPoGroup" style="display: none; margin-bottom: 1.25rem;">
+                  <label class="form-label" for="parentPoSelect">PILIH PO INDUK (YANG BUTUH TAMBAHAN BAHAN)</label>
+                  <select id="parentPoSelect" class="form-control select-control">
+                    <option value="">Memuat daftar PO...</option>
+                  </select>
+                  <small style="font-size: 0.72rem; color: var(--text-muted); display: block; margin-top: 0.3rem;">
+                    Berisi PO Anda yang menunggu tambahan bahan (status <em>waiting_for_material</em>) atau PO sebelumnya yang relevan.
+                  </small>
                 </div>
 
                 <div class="form-group">

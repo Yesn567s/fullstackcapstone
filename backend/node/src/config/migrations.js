@@ -28,6 +28,8 @@ async function runStartupMigrations() {
     // --- Material Shortage & RMA Resolution (2026-12-04) ---
     await addColumnIfMissing('orders', 'material_shortage_sheets', 'INT NULL');
     await addColumnIfMissing('orders', 'material_shortage_note', 'VARCHAR(255) NULL');
+    await addColumnIfMissing('orders', 'po_category', "ENUM('regular', 'material_topup') DEFAULT 'regular'");
+    await addColumnIfMissing('orders', 'parent_order_id', 'INT NULL');
     await addColumnIfMissing('consignment_usage', 'usage_type', "ENUM('regular_po', 'rma_replacement') DEFAULT 'regular_po'");
     await addColumnIfMissing('consignment_usage', 'rma_request_id', 'INT NULL');
     await addColumnIfMissing('offcuts', 'allocated_to_po_id', 'INT NULL');

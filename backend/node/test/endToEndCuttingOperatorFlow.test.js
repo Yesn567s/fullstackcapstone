@@ -392,7 +392,7 @@ describe('Upload static serving & End-to-End Admin Optimize -> Operator -> QC ->
       }
       if (query.includes('FROM rma_requests r') && query.includes('FOR UPDATE')) {
         return Promise.resolve([
-          [{ id: 15, rma_number: 'RMA-15', order_id: 7, verification_status: 'verified', action_type: 'replacement', order_number: 'PO-7' }],
+          [{ id: 15, rma_number: 'RMA-15', order_id: 7, verification_status: 'verified', action_type: 'replacement', resolution_type: 'replacement', order_number: 'PO-7' }],
           [],
         ]);
       }

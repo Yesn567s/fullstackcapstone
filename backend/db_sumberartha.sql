@@ -161,6 +161,8 @@ CREATE TABLE orders (
     ) DEFAULT 'draft',
     material_shortage_sheets INT NULL, -- Selisih kekurangan lembaran konsinyasi (waiting_for_material)
     material_shortage_note VARCHAR(255) NULL, -- Rincian kekurangan per material untuk permintaan top-up
+    po_category ENUM('regular', 'material_topup') DEFAULT 'regular', -- 'material_topup' = PO penambah bahan / susulan
+    parent_order_id INT NULL, -- PO induk yang menunggu tambahan bahan (waiting_for_material)
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     FOREIGN KEY (customer_id) REFERENCES customers(id) ON DELETE CASCADE

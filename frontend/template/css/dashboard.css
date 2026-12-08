@@ -1345,8 +1345,8 @@ body.view-admin-dashboard .page-wrapper {
 }
 
 .sj-modal-card {
-  width: min(620px, calc(100vw - 2rem));
-  max-height: calc(100vh - 2rem);
+  width: min(1080px, calc(100vw - 3rem));
+  max-height: calc(100vh - 3rem);
   overflow-y: auto;
   border-radius: 6px;
   background: #fff;
@@ -1357,13 +1357,13 @@ body.view-admin-dashboard .page-wrapper {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0.9rem 1rem;
+  padding: 0.9rem 1.25rem;
   border-bottom: 1px solid #edf0f4;
 }
 
 .sj-modal-header h2 {
   margin: 0;
-  font-size: 0.78rem;
+  font-size: 0.95rem;
   color: #202b3c;
 }
 
@@ -1376,22 +1376,22 @@ body.view-admin-dashboard .page-wrapper {
 }
 
 .sj-modal-body {
-  padding: 1rem;
+  padding: 1.25rem;
 }
 
 .sj-modal-grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 0.75rem;
-  margin-bottom: 0.9rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.9rem 1.1rem;
+  margin-bottom: 1rem;
 }
 
 .sj-modal-grid label,
 .sj-modal-item-list label {
   display: flex;
   flex-direction: column;
-  gap: 0.25rem;
-  font-size: 0.58rem;
+  gap: 0.3rem;
+  font-size: 0.7rem;
   font-weight: 700;
   color: #334155;
 }
@@ -1399,33 +1399,33 @@ body.view-admin-dashboard .page-wrapper {
 .sj-modal-grid input,
 .sj-modal-grid select,
 .sj-modal-item-list input {
-  height: 32px;
+  height: 38px;
   box-sizing: border-box;
   border: 1px solid #e2e8f0;
   border-radius: 3px;
-  padding: 0 0.55rem;
+  padding: 0 0.65rem;
   color: #334155;
   background: #fff;
-  font-size: 0.66rem;
+  font-size: 0.8rem;
 }
 
 .sj-modal-item-list {
   display: grid;
-  grid-template-columns: 1.4fr 0.8fr 0.8fr;
-  gap: 0.75rem;
+  grid-template-columns: 2fr 0.7fr 0.7fr;
+  gap: 0.9rem 1.1rem;
   align-items: end;
-  margin-bottom: 0.75rem;
+  margin-bottom: 0.9rem;
 }
 
 .sj-modal-item-list select {
-  height: 32px;
+  height: 38px;
   box-sizing: border-box;
   border: 1px solid #e2e8f0;
   border-radius: 3px;
-  padding: 0 0.55rem;
+  padding: 0 0.65rem;
   color: #334155;
   background: #fff;
-  font-size: 0.66rem;
+  font-size: 0.8rem;
 }
 
 .sj-detail-grid {
@@ -1446,18 +1446,18 @@ body.view-admin-dashboard .page-wrapper {
   display: flex;
   justify-content: flex-end;
   gap: 0.5rem;
-  padding: 0.75rem 1rem;
+  padding: 0.85rem 1.25rem;
   border-top: 1px solid #edf0f4;
 }
 
 .sj-modal-footer button {
-  min-width: 110px;
-  height: 32px;
+  min-width: 120px;
+  height: 36px;
   border: 1px solid #dfe3e8;
   border-radius: 4px;
   background: #fff;
   color: #475569;
-  font-size: 0.64rem;
+  font-size: 0.75rem;
   font-weight: 700;
 }
 

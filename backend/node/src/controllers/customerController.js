@@ -246,13 +246,27 @@ exports.createOrder = async (req, res) => {
     const orderDate = new Date().toISOString().slice(0, 10);
     const drawingFileUrl = req.file ? `/uploads/drawings/${req.file.filename}` : null;
     const notes = String(req.body.notes || '').trim() || null;
+    const poCategory = req.body.po_category === 'material_topup' ? 'material_topup' : 'regular';
+    const parentOrderId = Number(req.body.parent_order_id) > 0 ? Number(req.body.parent_order_id) : null;
+
+    // PO top-up wajib merujuk PO induk milik customer yang sama.
+    if (poCategory === 'material_topup' && parentOrderId) {
+      const [[parent]] = await conn.execute(
+        'SELECT id, order_number, status FROM orders WHERE id = ? AND customer_id = ? LIMIT 1',
+        [parentOrderId, req.customer.id],
+      );
+      if (!parent) {
+        await conn.rollback();
+        return fail(res, 400, 'PO induk tidak ditemukan untuk customer ini.');
+      }
+    }
 
     const [orderResult] = await conn.execute(
       `INSERT INTO orders (
          order_number, customer_id, po_number, order_date, top_days,
          total_order_value, required_dp_percent, drawing_file_url,
-         negotiation_round, notes, status
-       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?, 'negotiating_admin_review')`,
+         negotiation_round, notes, status, po_category, parent_order_id
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?, 'negotiating_admin_review', ?, ?)`,
       [
         orderNumber,
         req.customer.id,
@@ -263,6 +277,8 @@ exports.createOrder = async (req, res) => {
         defaultDpPercent,
         drawingFileUrl,
         notes,
+        poCategory,
+        parentOrderId,
       ],
     );
     const orderId = orderResult.insertId;
@@ -323,11 +339,15 @@ exports.createOrder = async (req, res) => {
     await conn.commit();
     return res.status(201).json({
       success: true,
-      message: 'Penawaran PO berhasil dikirim ke Admin untuk ditinjau.',
+      message: poCategory === 'material_topup'
+        ? `PO Tambah Bahan ${orderNumber} berhasil dikirim ke Admin untuk ditinjau.`
+        : 'Penawaran PO berhasil dikirim ke Admin untuk ditinjau.',
       data: {
         order_id: orderId,
         order_number: orderNumber,
         status: 'negotiating_admin_review',
+        po_category: poCategory,
+        parent_order_id: parentOrderId,
         total_order_value: proposedTotal,
         drawing_file_url: drawingFileUrl,
       },

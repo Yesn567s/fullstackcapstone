@@ -160,6 +160,16 @@ document.addEventListener("DOMContentLoaded", () => {
       badge.textContent = statusInfo.label;
       statusCell.appendChild(badge);
 
+      // Badge deteksi PO penambah bahan (material_topup) + nomor PO induknya.
+      if (order.po_category === "material_topup") {
+        const topupBadge = document.createElement("span");
+        topupBadge.className = "po-status";
+        topupBadge.style.cssText = "background:#1d4ed8;color:#fff;margin-top:.3rem;display:inline-block";
+        topupBadge.textContent = `PO Tambah Bahan${order.parent_po_number ? ` — induk: ${order.parent_po_number}` : ""}`;
+        statusCell.appendChild(document.createElement("br"));
+        statusCell.appendChild(topupBadge);
+      }
+
       const actionCell = row.insertCell();
       const detailButton = document.createElement("button");
       detailButton.className = "po-detail-button";
@@ -230,7 +240,7 @@ document.addEventListener("DOMContentLoaded", () => {
       );
 
       modalTitle.textContent = `${order.po_number || order.order_number} — ${order.company_name}`;
-      modalSubtitle.textContent = `Status: ${statuses[order.status]?.label || order.status} • Tanggal: ${formatDate(order.order_date)} • Nilai: ${formatRupiah(order.total_order_value)}`;
+      modalSubtitle.textContent = `Status: ${statuses[order.status]?.label || order.status} • Tanggal: ${formatDate(order.order_date)} • Nilai: ${formatRupiah(order.total_order_value)}${order.po_category === "material_topup" ? ` • PO Tambah Bahan (induk: ${order.parent_po_number || "-"})` : ""}`;
 
       const drawingUrl = toFileUrl(order.drawing_file_url);
 

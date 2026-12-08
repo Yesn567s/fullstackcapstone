@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta content="width=device-width, initial-scale=1.0" name="viewport" />
-    <title>CV. SUMBER ARTHA - Klaim RMA</title>
+    <title>CV. SUMBER ARTHA - Retur Barang (RMA)</title>
     <link href="../../assets/favicon.ico" rel="icon" type="image/x-icon" />
     <link href="https://fonts.googleapis.com" rel="preconnect" />
     <link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect" />
@@ -19,7 +19,7 @@
   </head>
   <body class="view-admin-dashboard">
     <div style="background:#111827;color:#94a3b8;font-size:.76rem;padding:.4rem 1.5rem;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid rgba(255,255,255,.08)">
-      <div style="display:flex;align-items:center;gap:.5rem"><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#10b981"></span><strong style="color:#f8fafc">Admin - Tiket Klaim RMA</strong></div>
+      <div style="display:flex;align-items:center;gap:.5rem"><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#10b981"></span><strong style="color:#f8fafc">Admin - Tiket Retur Barang (RMA)</strong></div>
       <a href="../auth/adminlogin.html" style="color:#f59e0b;text-decoration:none;font-weight:600">&larr; Kembali ke Halaman Login</a>
     </div>
     <div class="admin-dashboard-wrapper" id="adminDashboardView">
@@ -39,8 +39,8 @@
         <div class="admin-view-panel po-view">
           <header class="po-header">
             <div>
-              <h1>Klaim Garansi &amp; Retur (RMA)</h1>
-              <p>Tinjau klaim customer, minta pengembalian barang cacat, dan kirim pekerjaan perbaikan ke Operator</p>
+              <h1>Verifikasi &amp; Penanganan Retur Barang (RMA)</h1>
+              <p>Setujui atau tolak pengajuan retur customer, lalu tentukan penanganan produksi ulang / potongan tagihan</p>
             </div>
             <div class="production-actions">
               <button class="po-add-button" id="btnRefreshRma" type="button"><span>&#8635;</span> Refresh</button>
@@ -56,8 +56,8 @@
           <section class="po-panel po-list-panel">
             <div class="po-list-heading">
               <div>
-                <h2>Daftar Tiket Klaim Customer</h2>
-                <p><span class="po-sync-dot"></span> Alur: Acknowledge &rarr; Minta Kirim Balik &rarr; Kirim ke Operator &rarr; QC &rarr; Surat Jalan Pengganti</p>
+                <h2>Daftar Tiket Retur Customer</h2>
+                <p><span class="po-sync-dot"></span> Alur: Verifikasi (Setujui/Tolak) &rarr; Penanganan (Replacement / Credit Note / PO Tambah Bahan) &rarr; Operator &rarr; QC &rarr; Surat Jalan Pengganti</p>
               </div>
             </div>
             <div class="po-table-wrap">
@@ -74,7 +74,7 @@
                   </tr>
                 </thead>
                 <tbody id="adminRmaTableBody">
-                  <tr><td colspan="7">Memuat tiket klaim RMA...</td></tr>
+                  <tr><td colspan="7">Memuat tiket Retur Barang...</td></tr>
                 </tbody>
               </table>
             </div>
