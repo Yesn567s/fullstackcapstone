@@ -72,7 +72,20 @@
           margin: 0;
         }
 
+        #invoicePrintReport .invoice-print-brand {
+          align-items: center;
+          display: flex;
+          gap: 4mm;
+        }
+
+        #invoicePrintReport .invoice-print-brand img {
+          height: 24mm;
+          object-fit: contain;
+          width: 24mm;
+        }
+
         #invoicePrintReport .invoice-print-number {
+          color: #000 !important;
           font-size: 13pt;
           font-weight: 700;
           margin: 0;
@@ -164,16 +177,6 @@
           print-color-adjust: exact;
         }
 
-        #invoicePrintReport .invoice-items tfoot td.invoice-payment-status.paid {
-          background: #15803d !important;
-          border-color: #15803d;
-        }
-
-        #invoicePrintReport .invoice-items tfoot td.invoice-payment-status.unpaid {
-          background: #b91c1c !important;
-          border-color: #b91c1c;
-        }
-
         #invoicePrintReport .invoice-note {
           margin: 4mm 0 8mm;
           min-height: 22mm;
@@ -196,6 +199,18 @@
 
         #invoicePrintReport .invoice-payment p {
           margin: 1mm 0;
+        }
+
+        #invoicePrintReport .invoice-paid {
+          color: #15803d !important;
+          font-weight: 700;
+          print-color-adjust: exact;
+        }
+
+        #invoicePrintReport .invoice-remaining {
+          color: #b91c1c !important;
+          font-weight: 700;
+          print-color-adjust: exact;
         }
 
         #invoicePrintReport .invoice-thanks {

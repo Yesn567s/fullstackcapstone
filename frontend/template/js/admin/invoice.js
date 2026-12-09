@@ -462,7 +462,14 @@ document.addEventListener("DOMContentLoaded", () => {
 
     const banner = document.createElement("header");
     banner.className = "invoice-print-banner";
-    addText(banner, "h1", "", "INVOICE");
+    const brand = document.createElement("div");
+    brand.className = "invoice-print-brand";
+    const logo = document.createElement("img");
+    logo.src = "../../assets/favicon.ico";
+    logo.alt = "Logo CV. Sumber Artha";
+    brand.appendChild(logo);
+    addText(brand, "h1", "", "INVOICE");
+    banner.appendChild(brand);
     addText(banner, "p", "invoice-print-number", `NO: ${invoice.invoice_number}`);
     paper.appendChild(banner);
 
@@ -539,18 +546,12 @@ document.addEventListener("DOMContentLoaded", () => {
       addCell(row, formatRupiah(quantity * unitPrice));
     });
 
-    const invoicePaymentStatus =
-      paymentCategory(invoice) === "paid" ? "Lunas" : "Belum Lunas";
     const totalRow = itemTable.createTFoot().insertRow();
     const totalLabel = document.createElement("td");
-    totalLabel.colSpan = 2;
+    totalLabel.colSpan = 3;
     totalLabel.textContent = "Total";
     totalRow.appendChild(totalLabel);
     addCell(totalRow, formatRupiah(invoice.total_amount));
-    const statusCell = addCell(totalRow, `Status: ${invoicePaymentStatus}`);
-    statusCell.className = `invoice-payment-status ${
-      invoicePaymentStatus === "Lunas" ? "paid" : "unpaid"
-    }`;
     paper.appendChild(itemTable);
 
     const note = document.createElement("section");
@@ -566,13 +567,17 @@ document.addEventListener("DOMContentLoaded", () => {
     payment.className = "invoice-payment";
     addText(payment, "h2", "", "Payment Information:");
     addText(payment, "p", "", `Total Tagihan: ${formatRupiah(invoice.total_amount)}`);
-    addText(payment, "p", "", `Sudah Dibayar: ${formatRupiah(invoice.paid_amount)}`);
-    addText(payment, "p", "", `Sisa Tagihan: ${formatRupiah(invoice.remaining_amount)}`);
-    addText(payment, "p", "", `Status: ${invoicePaymentStatus}`);
+    addText(payment, "p", "invoice-paid", `Sudah Dibayar: ${formatRupiah(invoice.paid_amount)}`);
+    addText(payment, "p", "invoice-remaining", `Sisa Tagihan: ${formatRupiah(invoice.remaining_amount)}`);
     footer.append(payment);
     addText(footer, "p", "invoice-thanks", "Thank You!");
     paper.appendChild(footer);
 
+    try {
+      await logo.decode();
+    } catch {
+      notify("Logo perusahaan tidak dapat dimuat untuk dicetak.");
+    }
     window.print();
   }
 
