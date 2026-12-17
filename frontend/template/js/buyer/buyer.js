@@ -1748,7 +1748,8 @@ function initConsignmentTracking() {
       }
       if (timelineEl) {
         timelineEl.innerHTML = timeline.length
-          ? timeline
+          ? [...timeline]
+              .reverse()
               .map((t) => {
                 const isPendingStage = t.is_completed === false;
                 const itemClass = isPendingStage
