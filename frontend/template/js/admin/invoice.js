@@ -80,8 +80,27 @@ document.addEventListener("DOMContentLoaded", () => {
       value instanceof Date
         ? value.toISOString().slice(0, 10)
         : String(value).slice(0, 10);
-    const [year, month, day] = isoDate.split("-");
-    return year && month && day ? `${day}/${month}/${year.slice(-2)}` : "-";
+    const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(isoDate);
+    if (!match) return "-";
+    const [, year, month, day] = match;
+    const monthNames = [
+      "Januari",
+      "Februari",
+      "Maret",
+      "April",
+      "Mei",
+      "Juni",
+      "Juli",
+      "Agustus",
+      "September",
+      "Oktober",
+      "November",
+      "Desember",
+    ];
+    const monthIndex = Number(month) - 1;
+    return monthIndex >= 0 && monthIndex < monthNames.length
+      ? `${Number(day)} ${monthNames[monthIndex]} ${year}`
+      : "-";
   }
 
   function toInputDate(date = new Date()) {
