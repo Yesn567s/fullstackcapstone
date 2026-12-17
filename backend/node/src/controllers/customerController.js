@@ -44,30 +44,43 @@ async function loadOrderNegotiations(conn, orderId) {
 // Helper: Rakit teks kontrak lengkap yang sudah terisi data PO final
 function buildContractSnapshot({ contract, order, customer, items, dpPercent }) {
   const dpAmount = (Number(order.total_order_value) * Number(dpPercent)) / 100;
-  const itemLines = items
-    .map(
-      (it, idx) =>
-        `${idx + 1}. ${it.drawer_type_code} (${it.finished_length_mm}x${it.finished_width_mm}x${it.finished_height_mm} mm) — Qty: ${it.quantity} pcs @ Rp ${Number(it.unit_price).toLocaleString('id-ID')} = Rp ${(Number(it.quantity) * Number(it.unit_price)).toLocaleString('id-ID')}`,
-    )
-    .join('\n');
+  const orderDate = new Date(order.order_date);
+  const dateText = Number.isNaN(orderDate.getTime())
+    ? String(order.order_date).slice(0, 10)
+    : orderDate.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+  const orderNumber = order.po_number || order.order_number || '-';
+  const itemLines = items.map((it, idx) => [
+    `ITEM|${idx + 1}|${it.drawer_type_code || '-'}|${it.finished_length_mm || '-'} × ${it.finished_width_mm || '-'} × ${it.finished_height_mm || '-'} mm|${it.quantity || 0} pcs|Rp ${Number(it.unit_price).toLocaleString('id-ID')}|Rp ${(Number(it.quantity) * Number(it.unit_price)).toLocaleString('id-ID')}`,
+  ]).join('\n');
 
   return [
-    contract.contract_title,
-    `Versi Dokumen: ${contract.version}`,
-    `Nomor Order / PO: ${order.order_number} / ${order.po_number}`,
-    `Tanggal Order: ${String(order.order_date).slice(0, 10)}`,
-    `Pihak Pembeli: ${customer.company_name} (PIC: ${customer.contact_person || '-'})`,
-    `Alamat: ${customer.address || '-'}`,
+    'PERJANJIAN KERJA SAMA PRODUKSI MAKE-TO-ORDER (MTO)',
+    `Versi Dokumen: ${contract.version || '-'}`,
+    `Nomor Order / PO: ${orderNumber}`,
+    `Tanggal Order: ${dateText}`,
+    '',
+    'PIHAK-Pihak yang mengikatkan diri:',
+    'Pihak Penyedia / Produsen: CV. Sumber Artha',
+    `Pihak Pembeli: ${customer.company_name || 'PT Karya Furnitur Nusantara'}`,
+    `PIC Pembeli: ${customer.contact_person || 'Rendra Pratama'}`,
+    `Alamat Pembeli: ${customer.address || 'Kawasan Industri PIER Blok C-14, Rembang, Pasuruan'}`,
     '',
     'RINCIAN PESANAN YANG DISEPAKATI:',
+    'ITEM|No.|Uraian Produk & Spesifikasi|Dimensi|Qty|Harga Satuan|Subtotal',
     itemLines,
     '',
     `Total Nilai Kontrak: Rp ${Number(order.total_order_value).toLocaleString('id-ID')}`,
-    `Ketentuan Down Payment (DP): ${dpPercent}% (Rp ${dpAmount.toLocaleString('id-ID')})`,
-    `Termin Pelunasan (TOP): ${order.top_days} Hari setelah Surat Jalan`,
+    `Down Payment (DP) ${dpPercent}%: Rp ${dpAmount.toLocaleString('id-ID')}`,
+    `Termin Pelunasan (TOP): ${order.top_days || 90} Hari setelah Surat Jalan`,
     '',
     'SYARAT & KETENTUAN HUKUM:',
     contract.terms_and_conditions,
+    '',
+    'LEMBAR PERSETUJUAN / TANDA TANGAN',
+    'CV. Sumber Artha|PT Karya Furnitur Nusantara',
+    'Pihak Penyedia / Produsen|Pihak Pembeli',
+    'Nama dan tanda tangan: ____________________|Nama/PIC: Rendra Pratama',
+    'Tanggal: _________________________________|Tanggal: _________________________________',
   ].join('\n');
 }
 

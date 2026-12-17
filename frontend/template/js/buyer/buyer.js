@@ -158,41 +158,114 @@ function wrapPdfLines(text, maxLength = 86) {
   return output;
 }
 
-function createContractPdfBlob(contractText) {
-  const lines = wrapPdfLines(contractText, 86);
-  const linesPerPage = 44;
-  const pages = [];
-  for (let i = 0; i < lines.length; i += linesPerPage) {
-    pages.push(lines.slice(i, i + linesPerPage));
-  }
-  if (!pages.length) pages.push(["Dokumen Kontrak"]);
+function createContractPrintDocument(contractText) {
+  const lines = String(contractText || '').split(/\r?\n/).map((line) => line.trim());
+  const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
+  const valueAfter = (label) => lines.find((line) => line.startsWith(label))?.slice(label.length).trim() || '-';
+  const items = lines.filter((line) => line.startsWith('ITEM|')).map((line) => line.split('|').slice(1));
+  const tableItems = items.filter((row) => row[0] !== 'No.');
+  const clauses = lines.slice(Math.max(lines.findIndex((line) => line === 'SYARAT & KETENTUAN HUKUM:') + 1, 0)).filter((line) => line && !line.startsWith('LEMBAR PERSETUJUAN') && !line.includes('|'));
+  const title = lines[0] || 'PERJANJIAN KERJA SAMA PRODUKSI MAKE-TO-ORDER (MTO)';
+  const contractTitle = title.replace(/\s*\[.*?\]\s*$/, '').trim();
+  const itemRows = tableItems.length ? tableItems.map((row) => `<tr>${row.map((cell, index) => `<td class="${index >= 3 ? 'num' : ''}">${esc(cell)}</td>`).join('')}</tr>`).join('') : '<tr><td colspan="7">Tidak ada rincian produk.</td></tr>';
+  const clauseHtml = clauses.map((line) => /^PASAL\s+/i.test(line) ? `<h2>${esc(line)}</h2>` : `<p>${esc(line)}</p>`).join('');
 
-  // Object IDs: 1=Catalog, 2=Pages, 3=FontRegular, 4=FontBold, then (Page, Content) pairs
+  return `<!doctype html><html lang="id"><head><meta charset="utf-8"><title>${esc(contractTitle)}</title><style>
+    @page { size: A4; margin: 18mm 17mm 17mm; }
+    * { box-sizing: border-box; }
+    body { margin: 0; color: #1e293b; background: #fff; font-family: Arial, Helvetica, sans-serif; font-size: 10.5pt; line-height: 1.55; }
+    .document { max-width: 176mm; margin: 0 auto; }
+    .topline { border-top: 5px solid #0f172a; padding-top: 14px; }
+    header { border-bottom: 1px solid #cbd5e1; padding-bottom: 15px; margin-bottom: 18px; }
+    .eyebrow { color: #475569; font-size: 8pt; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
+    h1 { color: #0f172a; font-size: 19pt; line-height: 1.2; margin: 5px 0 14px; }
+    .meta { display: grid; grid-template-columns: 1fr 1fr; border: 1px solid #cbd5e1; background: #f8fafc; }
+    .meta div { padding: 7px 10px; border-bottom: 1px solid #e2e8f0; }
+    .meta div:nth-child(odd) { border-right: 1px solid #e2e8f0; }
+    .label { display: block; color: #64748b; font-size: 8pt; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
+    .parties { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 18px 0; page-break-inside: avoid; }
+    .party { border: 1px solid #cbd5e1; padding: 11px 13px; }
+    .party h3 { margin: 0 0 7px; color: #0f172a; font-size: 10pt; text-transform: uppercase; }
+    .party p { margin: 3px 0; }
+    h2 { color: #0f172a; border-bottom: 1px solid #94a3b8; padding-bottom: 5px; margin: 22px 0 9px; font-size: 11.5pt; page-break-after: avoid; }
+    p { margin: 0 0 8px; text-align: justify; widows: 3; orphans: 3; }
+    table { width: 100%; border-collapse: collapse; margin: 8px 0 14px; page-break-inside: avoid; }
+    th, td { border: 1px solid #94a3b8; padding: 7px 6px; vertical-align: top; }
+    th { color: #0f172a; background: #f1f5f9; font-size: 8.5pt; text-align: left; }
+    td { font-size: 9pt; }
+    .num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+    .summary { width: 62%; margin-left: auto; border: 1px solid #94a3b8; page-break-inside: avoid; }
+    .summary td { border: 0; border-bottom: 1px solid #e2e8f0; }
+    .summary tr:last-child td { border-bottom: 0; font-weight: 700; }
+    .signatures { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; margin-top: 28px; page-break-inside: avoid; }
+    .signature { min-height: 125px; border-top: 1px solid #64748b; padding-top: 7px; }
+    .signature strong { display: block; }
+    .signature .line { margin-top: 65px; border-bottom: 1px solid #334155; }
+    footer { margin-top: 22px; padding-top: 8px; border-top: 1px solid #cbd5e1; color: #64748b; font-size: 8pt; display: flex; justify-content: space-between; }
+    .avoid-break { page-break-inside: avoid; }
+    @media print { body { print-color-adjust: exact; -webkit-print-color-adjust: exact; } .document { max-width: none; } }
+  </style></head><body><main class="document"><div class="topline"><header><div class="eyebrow">Dokumen Kontrak Resmi · Make-to-Order</div><h1>${esc(contractTitle)}</h1><div class="meta"><div><span class="label">Nomor Order / PO</span>${esc(valueAfter('Nomor Order / PO:'))}</div><div><span class="label">Versi Dokumen</span>${esc(valueAfter('Versi Dokumen:'))}</div><div><span class="label">Tanggal Order</span>${esc(valueAfter('Tanggal Order:'))}</div><div><span class="label">Status</span>Disepakati para pihak</div></div></header><section class="parties"><div class="party"><h3>Pihak Pertama · Penyedia / Produsen</h3><p><strong>CV. Sumber Artha</strong></p><p>Produsen dan pelaksana produksi.</p></div><div class="party"><h3>Pihak Kedua · Pembeli</h3><p><strong>${esc(valueAfter('Pihak Pembeli:'))}</strong></p><p>PIC: ${esc(valueAfter('PIC Pembeli:'))}</p><p>Alamat: ${esc(valueAfter('Alamat Pembeli:'))}</p></div></section><section class="avoid-break"><h2>Rincian Pesanan yang Disepakati</h2><table><thead><tr><th>No.</th><th>Uraian Produk &amp; Spesifikasi</th><th>Dimensi</th><th>Qty</th><th>Harga Satuan</th><th>Subtotal</th></tr></thead><tbody>${itemRows}</tbody></table><table class="summary"><tbody><tr><td>Total Nilai Kontrak</td><td class="num">${esc(valueAfter('Total Nilai Kontrak:'))}</td></tr><tr><td>Down Payment (DP)</td><td class="num">${esc(valueAfter('Down Payment (DP)'))}</td></tr><tr><td>Termin Pelunasan (TOP)</td><td>${esc(valueAfter('Termin Pelunasan (TOP):'))}</td></tr></tbody></table></section><section><h2>Syarat &amp; Ketentuan Hukum</h2>${clauseHtml}</section><section><h2>Lembar Persetujuan / Tanda Tangan</h2><div class="signatures"><div class="signature"><strong>CV. Sumber Artha</strong><span>Pihak Penyedia / Produsen</span><div class="line"></div><span>Nama dan tanda tangan</span><br><span>Tanggal: ____________________</span></div><div class="signature"><strong>PT Karya Furnitur Nusantara</strong><span>Pihak Pembeli · PIC: Rendra Pratama</span><div class="line"></div><span>Rendra Pratama</span><br><span>Tanggal: ____________________</span></div></div></section><footer><span>${esc(valueAfter('Nomor Order / PO:'))} · Dokumen resmi dan rahasia</span><span>Halaman <span class="page"></span></span></footer></div></main><script>window.onload=()=>window.print();</script></body></html>`;
+}
+
+function createContractPdfBlob(contractText) {
+  const rawLines = wrapPdfLines(contractText, 82);
+  const pages = [];
+  const linesPerPage = 31;
+  for (let i = 0; i < rawLines.length; i += linesPerPage) {
+    pages.push(rawLines.slice(i, i + linesPerPage));
+  }
+  if (!pages.length) pages.push(["DOKUMEN KONTRAK"]);
+
   const fontRegularId = 3;
   const fontBoldId = 4;
   const pageIds = [];
   const pageObjects = [];
+  const escapePdf = (value) => String(value).replace(/[\\()]/g, "\\$&");
+  const isSectionHeading = (line) => /^(pasal|bab|lampiran|ketentuan|dengan hormat|perjanjian|pihak-pihak|rincian pesanan|syarat|lembar persetujuan)/i.test(line.trim());
 
   pages.forEach((pageLines, pageIndex) => {
     const pageObjId = 5 + pageIndex * 2;
     const contentObjId = pageObjId + 1;
     pageIds.push(pageObjId);
+    const streamLines = [
+      "q 0.94 0.89 0.78 RG 1 w 48 796 m 547 796 l S Q",
+      "q 0.19 0.25 0.29 rg BT /F2 8 Tf 48 814 Td (KONTRAK RESMI) Tj ET Q",
+    ];
+    let y = 764;
 
-    const streamLines = [];
-    let y = 785;
     pageLines.forEach((rawLine, lineIdx) => {
-      if (rawLine) {
-        const safeText = rawLine.replace(/[\\()]/g, "\\$&");
-        const isTitle = pageIndex === 0 && lineIdx === 0;
-        const font = isTitle ? "F2" : "F1";
-        const size = isTitle ? 12 : 10;
-        streamLines.push(
-          `BT /${font} ${size} Tf 48 ${y} Td (${safeText}) Tj ET`,
-        );
+      const line = rawLine.trim();
+      if (!line) {
+        y -= 9;
+        return;
       }
-      y -= 16;
+      const isTitle = pageIndex === 0 && lineIdx === 0;
+      if (line.startsWith("ITEM|")) {
+        const cells = line.split("|").slice(1);
+        streamLines.push(`q 0.97 0.98 0.99 rg 48 ${y - 5} 499 18 re f Q`);
+        streamLines.push(`q 0.12 0.16 0.22 rg BT /F2 7 Tf 52 ${y} Td (${escapePdf(cells.join("   "))}) Tj ET Q`);
+        y -= 24;
+        return;
+      }
+      const heading = isTitle || isSectionHeading(line);
+      const font = heading ? "F2" : "F1";
+      const size = isTitle ? 17 : heading ? 10.5 : 9.5;
+      const color = isTitle ? "0.12 0.20 0.27" : "0.16 0.16 0.16";
+      if (isTitle) {
+        streamLines.push(`q ${color} rg BT /${font} ${size} Tf 48 ${y} Td (${escapePdf(line.toUpperCase())}) Tj ET Q`);
+        streamLines.push("q 0.72 0.53 0.22 RG 1.5 w 48 " + (y - 12) + " m 165 " + (y - 12) + " l S Q");
+        y -= 28;
+      } else {
+        streamLines.push(`q ${color} rg BT /${font} ${size} Tf 48 ${y} Td (${escapePdf(line)}) Tj ET Q`);
+        y -= heading ? 20 : 14;
+      }
     });
 
+    streamLines.push(
+      "q 0.94 0.89 0.78 RG 1 w 48 42 m 547 42 l S Q",
+      `q 0.35 0.35 0.35 rg BT /F1 8 Tf 48 27 Td (Dokumen kontrak resmi) Tj ET Q`,
+      `q 0.35 0.35 0.35 rg BT /F1 8 Tf 520 27 Td (${pageIndex + 1} / ${pages.length}) Tj ET Q`,
+    );
     const contentStream = streamLines.join("\n");
     pageObjects.push({
       id: pageObjId,
@@ -206,18 +279,9 @@ function createContractPdfBlob(contractText) {
 
   const objects = [
     { id: 1, body: "<< /Type /Catalog /Pages 2 0 R >>" },
-    {
-      id: 2,
-      body: `<< /Type /Pages /Kids [${pageIds.map((id) => `${id} 0 R`).join(" ")}] /Count ${pageIds.length} >>`,
-    },
-    {
-      id: fontRegularId,
-      body: "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
-    },
-    {
-      id: fontBoldId,
-      body: "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>",
-    },
+    { id: 2, body: `<< /Type /Pages /Kids [${pageIds.map((id) => `${id} 0 R`).join(" ")}] /Count ${pageIds.length} >>` },
+    { id: fontRegularId, body: "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>" },
+    { id: fontBoldId, body: "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>" },
     ...pageObjects,
   ];
 
@@ -1455,16 +1519,15 @@ function initQuotationContractPage() {
       showToast("Dokumen kontrak belum tersedia untuk diunduh.");
       return;
     }
-    const blob = createContractPdfBlob(text);
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = `kontrak-${orderNum}.pdf`;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-    showToast(`Kontrak PDF [${orderNum}] berhasil diunduh.`);
+    const printWindow = window.open("", "_blank", "width=900,height=1100");
+    if (!printWindow) {
+      showToast("Popup diblokir browser. Izinkan popup untuk membuat PDF kontrak.");
+      return;
+    }
+    printWindow.document.open();
+    printWindow.document.write(createContractPrintDocument(text));
+    printWindow.document.close();
+    showToast(`Kontrak [${orderNum}] siap dicetak sebagai PDF.`);
   });
 
   btnSubmitDP?.addEventListener("click", async (e) => {
