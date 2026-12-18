@@ -7,11 +7,22 @@ const SHIPPABLE_ORDER_STATUSES = [
   "partially_shipped",
 ];
 
+// Surat jalan pengganti hanya boleh terbit bila rework RMA sudah selesai di operator.
+function rmaReplacementReadySql(orderIdExpr) {
+  return `EXISTS (
+    SELECT 1 FROM rma_requests r
+    JOIN cutting_jobs cj ON cj.order_id = r.order_id
+      AND cj.job_number LIKE CONCAT('CJ-RMA-', r.id, '-%')
+    WHERE r.order_id = ${orderIdExpr}
+      AND r.verification_status = 'verified'
+      AND r.action_type = 'replacement'
+      AND cj.status = 'completed'
+  )`;
+}
+
 async function hasVerifiedRmaReplacement(conn, orderId) {
   const [[row]] = await conn.execute(
-    `SELECT id FROM rma_requests
-     WHERE order_id = ? AND verification_status = 'verified' AND action_type = 'replacement'
-     LIMIT 1`,
+    `SELECT 1 AS ok WHERE ${rmaReplacementReadySql("?")} LIMIT 1`,
     [orderId],
   );
   return Boolean(row);
@@ -79,17 +90,13 @@ async function listShippableOrders(req, res) {
                 FROM invoices inv
                 WHERE inv.order_id = o.id
                 LIMIT 1
-              ) AS invoice_status
+              ) AS invoice_status,
+              ${rmaReplacementReadySql("o.id")} AS is_rma_replacement
        FROM orders o
        JOIN customers c ON c.id = o.customer_id
        WHERE (
            o.status IN (?, ?, ?)
-           OR (o.status = 'completed' AND EXISTS (
-             SELECT 1 FROM rma_requests r
-             WHERE r.order_id = o.id
-               AND r.verification_status = 'verified'
-               AND r.action_type = 'replacement'
-           ))
+           OR (o.status = 'completed' AND ${rmaReplacementReadySql("o.id")})
          )
          AND EXISTS (
            SELECT 1 FROM qc_inspections qi
@@ -111,12 +118,7 @@ async function listShippableOrders(req, res) {
                  WHERE di.order_item_id = oi.id
                ), 0)
            )
-           OR EXISTS (
-             SELECT 1 FROM rma_requests r
-             WHERE r.order_id = o.id
-               AND r.verification_status = 'verified'
-               AND r.action_type = 'replacement'
-           )
+           OR ${rmaReplacementReadySql("o.id")}
          )
        ORDER BY o.order_date DESC, o.id DESC`,
       SHIPPABLE_ORDER_STATUSES,
@@ -127,6 +129,7 @@ async function listShippableOrders(req, res) {
       po_number: row.po_number,
       company_name: row.company_name,
       ...computePaymentSummary(row),
+      is_rma_replacement: Boolean(Number(row.is_rma_replacement)),
     }));
     return res.json({ success: true, data: enriched });
   } catch (error) {
@@ -219,13 +222,7 @@ async function getOrderForDelivery(req, res) {
 
     let isRmaReplacement = false;
     if (!items.length) {
-      const [[verifiedRma]] = await db.execute(
-        `SELECT id FROM rma_requests
-         WHERE order_id = ? AND verification_status = 'verified' AND action_type = 'replacement'
-         LIMIT 1`,
-        [orderId],
-      );
-      if (verifiedRma) {
+      if (await hasVerifiedRmaReplacement(db, orderId)) {
         isRmaReplacement = true;
         const [allItems] = await db.execute(
           `SELECT oi.id, oi.drawer_type_code, oi.quantity,
@@ -448,13 +445,9 @@ async function createDelivery(req, res) {
       if (item.quantity > remaining) {
         let allowedViaRma = false;
         if (rmaReplacement) {
-          const [[verifiedRma]] = await connection.execute(
-            `SELECT id FROM rma_requests
-             WHERE order_id = ? AND verification_status = 'verified' AND action_type = 'replacement'
-             LIMIT 1`,
-            [orderId],
-          );
-          allowedViaRma = Boolean(verifiedRma && item.quantity <= Number(orderItem.quantity));
+          allowedViaRma =
+            (await hasVerifiedRmaReplacement(connection, orderId)) &&
+            item.quantity <= Number(orderItem.quantity);
         }
         if (!allowedViaRma) {
           await connection.rollback();
