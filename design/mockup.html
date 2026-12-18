@@ -1,0 +1,726 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Design Mockup v2 — CV. Sumber Artha</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<style>
+/* ============================================================
+   TOKENS v2 — refined timber system, satu sumber untuk semua surface
+   Prinsip: warm-neutral canvas, satu aksen kayu (#6D4327),
+   satu aksen sinyal (#C2703A) untuk highlight & CTA sekunder.
+   Radius: 10 (kontrol) / 16 (kartu) / 999 (pill).
+   Elevasi: 2 level (rest + hover). Tanpa bayangan berat.
+   ============================================================ */
+:root{
+  --ink:#21160F; --ink-2:#3A2A20; --muted:#6F6157; --faint:#9A8C81;
+  --canvas:#F6F1EA; --surface:#FFFFFF; --surface-2:#FBF8F3; --line:#E7DCCF; --line-2:#D6C8B8;
+  --wood:#6D4327; --wood-deep:#2E1C12; --wood-mid:#8A5936; --wood-soft:#EFE3D5;
+  --accent:#C2703A; --accent-soft:#FBEDE2;
+  --ok:#2E6B4F; --ok-bg:#E6F3EC; --warn:#8A5A12; --warn-bg:#FCF1DC; --bad:#9E2A2B; --bad-bg:#FAE8E7; --info:#2C5A8C; --info-bg:#E7EFF8;
+  --fd:'Outfit',system-ui,sans-serif; --fb:'Plus Jakarta Sans',system-ui,sans-serif;
+  --r-s:10px; --r-m:16px; --r-l:24px; --r-p:999px;
+  --sh-1:0 1px 2px rgba(33,22,15,.05),0 1px 3px rgba(33,22,15,.04);
+  --sh-2:0 10px 28px rgba(33,22,15,.09),0 2px 6px rgba(33,22,15,.04);
+  --ease:cubic-bezier(.2,.7,.2,1);
+  --page-bg:#E9E1D6; --role-op:#B4612D; --role-adm:#1F5E57; --cta-hi:#7C4E2E;
+}
+/* ---------- Palette options (switch via bar di atas) ----------
+   A = Walnut & Terracotta (default)   warm, craft, ramah
+   B = Espresso & Brass                premium, kontras tinggi
+   C = Oak & Forest                    tenang, natural, kesan sustainabilitas
+   D = Graphite & Copper               industrial presisi, paling modern
+*/
+body[data-pal="b"]{
+  --ink:#1D1611; --ink-2:#372B22; --muted:#6B5F55; --faint:#9A8D82;
+  --canvas:#F5F1EA; --surface-2:#FAF7F1; --line:#E4DACB; --line-2:#CDBFA9;
+  --wood:#5E3D1F; --wood-deep:#1B120C; --wood-mid:#7A5229; --wood-soft:#EFE5D4;
+  --accent:#B07F2A; --accent-soft:#F8EED8;
+  --page-bg:#E6DFD2; --role-op:#A0702A; --role-adm:#3D4A36; --cta-hi:#6B4A22;
+}
+body[data-pal="c"]{
+  --ink:#1F2A22; --ink-2:#34433A; --muted:#5E6E63; --faint:#8F9C92;
+  --canvas:#F4F3EC; --surface-2:#F8F8F2; --line:#DFE2D6; --line-2:#C7CEBD;
+  --wood:#2F5D45; --wood-deep:#18301F; --wood-mid:#45735A; --wood-soft:#E3EDE2;
+  --accent:#C28432; --accent-soft:#FAEDD9;
+  --page-bg:#E3E4DA; --role-op:#B0762A; --role-adm:#2F5D45; --cta-hi:#3E6E52;
+}
+body[data-pal="d"]{
+  --ink:#1A1B1E; --ink-2:#33353A; --muted:#64676E; --faint:#9599A1;
+  --canvas:#F3F2F0; --surface-2:#F8F7F6; --line:#E1DFDB; --line-2:#C9C7C2;
+  --wood:#3B3D42; --wood-deep:#1C1D21; --wood-mid:#55585F; --wood-soft:#E9E7E3;
+  --accent:#B5653B; --accent-soft:#FAEBE1;
+  --page-bg:#E2E0DC; --role-op:#B5653B; --role-adm:#2E4A5C; --cta-hi:#4A4D54;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{font-family:var(--fb);font-size:15px;line-height:1.55;color:var(--ink);background:var(--page-bg);-webkit-font-smoothing:antialiased;transition:background .25s}
+img{display:block;max-width:100%}
+a{color:inherit;text-decoration:none}
+button{font:inherit;cursor:pointer;border:0;background:none;color:inherit}
+h1,h2,h3,h4{font-family:var(--fd);letter-spacing:-.02em;line-height:1.12;font-weight:700}
+.wrap{max-width:1200px;margin:0 auto;padding:0 28px}
+
+/* ---------- Mockup chrome (bukan bagian dari produk) ---------- */
+.mk-bar{position:sticky;top:0;z-index:50;background:var(--wood-deep);color:#F4ECE3;display:flex;gap:6px;align-items:center;padding:10px 20px;flex-wrap:wrap;font-size:13px}
+.mk-bar strong{font-family:var(--fd);font-weight:700;margin-right:12px;color:#fff}
+.mk-bar a{padding:6px 12px;border-radius:var(--r-p);color:#D9CABC}
+.mk-bar a:hover,.mk-bar a.on{background:rgba(255,255,255,.1);color:#fff}
+.mk-pals{display:flex;gap:6px;margin-left:auto;align-items:center}
+.mk-pals span{color:#9B8A7B;font-size:12px;margin-right:2px}
+.mk-pals button{display:flex;align-items:center;gap:6px;padding:5px 10px 5px 6px;border-radius:var(--r-p);color:#D9CABC;font-size:12px}
+.mk-pals button:hover{background:rgba(255,255,255,.08)}
+.mk-pals button.on{background:rgba(255,255,255,.14);color:#fff}
+.mk-pals button i{display:flex;border-radius:99px;overflow:hidden;border:1px solid rgba(255,255,255,.2)}
+.mk-pals button i b{width:11px;height:16px;display:block}
+.mk-label{display:flex;align-items:baseline;gap:14px;margin:44px 0 14px}
+.mk-label b{font-family:var(--fd);font-size:20px;color:var(--wood-deep)}
+.mk-label span{color:var(--muted);font-size:13px}
+.artboard{background:var(--canvas);border-radius:26px;overflow:hidden;box-shadow:0 24px 60px rgba(33,22,15,.18);border:1px solid rgba(46,28,18,.08);position:relative}
+.artboard + .note{font-size:13px;color:var(--muted);margin:10px 4px 0;line-height:1.6}
+.artboard + .note b{color:var(--ink-2)}
+
+/* ---------- Shared product primitives ---------- */
+.logo{width:38px;height:38px;border-radius:10px;background:var(--wood-deep);color:#F4ECE3;display:grid;place-items:center;font-family:var(--fd);font-weight:800;font-size:14px;letter-spacing:.02em;flex:none}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:44px;padding:0 20px;border-radius:var(--r-s);font-family:var(--fd);font-weight:600;font-size:14.5px;transition:transform .15s var(--ease),box-shadow .15s var(--ease),background .15s}
+.btn:active{transform:translateY(1px)}
+.btn-p{background:var(--wood);color:#fff;box-shadow:0 6px 18px rgba(109,67,39,.22)}
+.btn-p:hover{background:#5B3720}
+.btn-s{background:var(--surface);color:var(--ink);border:1px solid var(--line-2)}
+.btn-s:hover{border-color:var(--wood-mid)}
+.btn-g{background:transparent;color:var(--wood);padding:0 12px}
+.btn-accent{background:var(--accent);color:#fff}
+.btn-sm{height:34px;padding:0 14px;font-size:13px;border-radius:8px}
+.btn svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.pill{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 10px;border-radius:var(--r-p);font-size:11.5px;font-weight:600;font-family:var(--fd);letter-spacing:.02em;white-space:nowrap}
+.pill-ok{background:var(--ok-bg);color:var(--ok)} .pill-warn{background:var(--warn-bg);color:var(--warn)}
+.pill-bad{background:var(--bad-bg);color:var(--bad)} .pill-info{background:var(--info-bg);color:var(--info)}
+.pill-wood{background:var(--wood-soft);color:var(--wood)} .pill-dot::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+.eyebrow{font-family:var(--fd);font-size:12px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--accent)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-m);padding:22px}
+.ic{width:42px;height:42px;border-radius:11px;background:var(--wood-soft);color:var(--wood);display:grid;place-items:center;flex:none}
+.ic svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.ic-accent{background:var(--accent-soft);color:var(--accent)}
+
+/* ============================================================
+   1. LANDING
+   ============================================================ */
+.lp{color:var(--ink)}
+.lp-nav{display:flex;align-items:center;justify-content:space-between;height:72px;gap:20px}
+.lp-brand{display:flex;align-items:center;gap:10px}
+.lp-brand small{display:block;font-size:11.5px;color:var(--muted);font-weight:500;line-height:1.2}
+.lp-brand b{font-family:var(--fd);font-size:15px;line-height:1.2}
+.lp-links{display:flex;gap:2px}
+.lp-links a{padding:8px 13px;border-radius:8px;font-size:13.5px;font-weight:500;color:var(--muted)}
+.lp-links a:hover{background:var(--wood-soft);color:var(--wood)}
+.lp-cta{display:flex;gap:8px;align-items:center}
+
+.lp-hero{display:grid;grid-template-columns:1.08fr .92fr;gap:56px;align-items:center;padding:56px 0 64px}
+.lp-badge{display:inline-flex;align-items:center;gap:8px;padding:6px 12px 6px 8px;border-radius:var(--r-p);background:var(--surface);border:1px solid var(--line);font-size:12.5px;font-weight:500;color:var(--muted)}
+.lp-badge i{width:22px;height:22px;border-radius:50%;background:var(--accent-soft);color:var(--accent);display:grid;place-items:center;font-style:normal}
+.lp-badge svg{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:2.2}
+.lp-hero h1{font-size:clamp(36px,4.6vw,58px);font-weight:800;margin:22px 0 20px;letter-spacing:-.035em}
+.lp-hero h1 em{font-style:normal;color:var(--wood);position:relative;white-space:nowrap}
+.lp-hero h1 em::after{content:"";position:absolute;left:0;right:0;bottom:-4px;height:6px;border-radius:6px;background:var(--accent);opacity:.35}
+.lp-hero p.lead{font-size:17px;color:var(--muted);max-width:52ch;line-height:1.65}
+.lp-hero .btns{display:flex;gap:10px;margin-top:30px;flex-wrap:wrap}
+.lp-facts{display:flex;gap:28px;margin-top:34px;padding-top:22px;border-top:1px solid var(--line)}
+.lp-facts b{display:block;font-family:var(--fd);font-size:22px;font-weight:700;letter-spacing:-.02em}
+.lp-facts span{font-size:12.5px;color:var(--muted)}
+
+.lp-visual{position:relative;padding:14px 14px 0 0}
+.lp-visual .main{border-radius:var(--r-l);overflow:hidden;aspect-ratio:4/4.4;box-shadow:var(--sh-2)}
+.lp-visual .main img{width:100%;height:100%;object-fit:cover}
+.lp-visual .sub{position:absolute;left:-34px;bottom:26px;width:190px;border-radius:var(--r-m);overflow:hidden;border:5px solid var(--surface);box-shadow:var(--sh-2)}
+.lp-visual .sub img{aspect-ratio:4/3;object-fit:cover;width:100%}
+.lp-visual .chip{position:absolute;right:-10px;top:40px;background:var(--surface);border-radius:14px;padding:12px 16px;box-shadow:var(--sh-2);display:flex;gap:10px;align-items:center;border:1px solid var(--line)}
+.lp-visual .chip b{display:block;font-family:var(--fd);font-size:14px;line-height:1.2}
+.lp-visual .chip span{font-size:11.5px;color:var(--muted)}
+
+.lp-strip{border-top:1px solid var(--line);border-bottom:1px solid var(--line);background:var(--surface-2)}
+.lp-strip .in{display:grid;grid-template-columns:repeat(4,1fr)}
+.lp-strip .it{display:flex;gap:12px;align-items:center;padding:20px 22px;border-left:1px solid var(--line)}
+.lp-strip .it:first-child{border-left:0}
+.lp-strip .ic{width:38px;height:38px;border-radius:10px}
+.lp-strip b{display:block;font-family:var(--fd);font-size:14px;line-height:1.25}
+.lp-strip span{font-size:12.5px;color:var(--muted)}
+
+.lp-sec{padding:88px 0}
+.lp-sec.alt{background:var(--surface-2);border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.lp-head{max-width:640px;margin-bottom:44px}
+.lp-head h2{font-size:clamp(28px,3.2vw,40px);margin:12px 0 14px;letter-spacing:-.03em}
+.lp-head p{color:var(--muted);font-size:16px;line-height:1.65}
+
+.feat{display:grid;grid-template-columns:repeat(2,1fr);gap:16px}
+.feat .card{padding:28px;display:flex;flex-direction:column;gap:14px;transition:box-shadow .2s,transform .2s var(--ease)}
+.feat .card:hover{box-shadow:var(--sh-2);transform:translateY(-2px)}
+.feat h3{font-size:20px;font-weight:600}
+.feat p{color:var(--muted);font-size:14.5px;line-height:1.7}
+.feat .tag{align-self:flex-start;margin-top:auto}
+
+.mat{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.mat .card{padding:0;overflow:hidden;display:flex;flex-direction:column}
+.mat .top{padding:22px 22px 18px;border-bottom:1px dashed var(--line)}
+.mat .kind{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px}
+.mat h3{font-size:22px;font-weight:700}
+.mat small{color:var(--muted);font-size:13px}
+.mat dl{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:18px 22px;border-bottom:1px solid var(--line)}
+.mat dt{font-size:11.5px;text-transform:uppercase;letter-spacing:.08em;color:var(--faint);font-weight:600;font-family:var(--fd)}
+.mat dd{font-size:14px;font-weight:600;margin-top:2px}
+.mat p{padding:18px 22px 22px;font-size:14px;color:var(--muted)}
+.rules{margin-top:20px;display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.rule{display:flex;gap:14px;padding:20px 0 0;border-top:2px solid var(--wood-deep)}
+.rule b.n{font-family:var(--fd);font-weight:800;font-size:28px;color:var(--accent);line-height:1}
+.rule strong{font-family:var(--fd);font-size:15.5px;display:block;margin-bottom:4px}
+.rule p{font-size:13.5px;color:var(--muted)}
+
+.flow{display:grid;grid-template-columns:repeat(5,1fr);gap:14px;counter-reset:s}
+.flow .step{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-m);padding:22px 18px;position:relative}
+.flow .step .n{width:34px;height:34px;border-radius:var(--r-p);background:var(--wood-deep);color:#F4ECE3;display:grid;place-items:center;font-family:var(--fd);font-weight:700;font-size:13px;margin-bottom:16px}
+.flow .step:nth-child(5) .n{background:var(--accent)}
+.flow .step:not(:last-child)::after{content:"";position:absolute;top:39px;right:-14px;width:14px;height:1px;background:var(--line-2)}
+.flow h3{font-size:15.5px;font-weight:600;margin-bottom:8px;line-height:1.3}
+.flow p{font-size:13px;color:var(--muted);line-height:1.6}
+
+.gal{display:grid;grid-template-columns:1.3fr 1fr 1fr;gap:16px}
+.gal figure{border-radius:var(--r-m);overflow:hidden;position:relative;background:var(--wood-deep);min-height:300px}
+.gal img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.92}
+.gal figcaption{position:absolute;left:0;right:0;bottom:0;padding:40px 20px 18px;color:#fff;background:linear-gradient(transparent,rgba(20,12,7,.82))}
+.gal figcaption b{font-family:var(--fd);font-size:16px;display:block}
+.gal figcaption span{font-size:12.5px;opacity:.82}
+
+.part{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.part .card{padding:26px}
+.part h3{font-size:18px;font-weight:600;margin:16px 0 10px;line-height:1.3}
+.part p{color:var(--muted);font-size:14px;line-height:1.65}
+.tiers{display:flex;gap:6px;margin-top:16px;flex-wrap:wrap}
+.tiers span{font-family:var(--fd);font-size:11.5px;font-weight:700;padding:4px 10px;border-radius:var(--r-p);border:1px solid var(--line-2);color:var(--muted)}
+.tiers span.g{background:var(--warn-bg);color:var(--warn);border-color:transparent}
+.quote{margin-top:20px;display:grid;grid-template-columns:auto 1fr;gap:22px;align-items:center;padding:28px 30px;border-radius:var(--r-m);background:var(--wood-deep);color:#F4ECE3}
+.quote .mark{font-family:var(--fd);font-size:64px;line-height:.6;color:var(--accent);font-weight:800}
+.quote blockquote{font-size:17px;line-height:1.6;font-weight:400}
+.quote .who{display:flex;align-items:center;gap:12px;margin-top:14px;font-size:13px;color:#C8B8AA}
+.quote .who .av{width:36px;height:36px;border-radius:50%;background:var(--wood);color:#fff;display:grid;place-items:center;font-family:var(--fd);font-weight:700;font-size:12.5px}
+.quote .who b{color:#fff;display:block;font-family:var(--fd);font-size:14px}
+
+.lp-cta{padding:0 0 88px}
+.lp-cta .box{border-radius:var(--r-l);padding:56px 52px;background:radial-gradient(120% 140% at 100% 0%,var(--cta-hi) 0%,var(--wood-deep) 58%);color:#F4ECE3;display:flex;justify-content:space-between;align-items:center;gap:40px;position:relative;overflow:hidden}
+.lp-cta .box::after{content:"";position:absolute;inset:0;background-image:radial-gradient(rgba(255,255,255,.07) 1px,transparent 1px);background-size:20px 20px;pointer-events:none}
+.lp-cta h2{font-size:32px;letter-spacing:-.03em;max-width:20ch;position:relative}
+.lp-cta p{color:#D5C6B9;margin-top:12px;max-width:46ch;font-size:15px;position:relative}
+.lp-cta .btns{display:flex;gap:10px;flex:none;position:relative}
+.lp-cta .btn-s{background:transparent;color:#F4ECE3;border-color:rgba(255,255,255,.28)}
+.lp-cta .btn-accent:hover{background:#B0612E}
+
+.lp-foot{padding:40px 0 28px;border-top:1px solid var(--line)}
+.lp-foot .top{display:grid;grid-template-columns:1.6fr 1fr 1fr;gap:32px}
+.lp-foot .brand{display:flex;gap:12px;align-items:center;margin-bottom:14px}
+.lp-foot .brand b{font-family:var(--fd);font-size:15px;display:block}
+.lp-foot .brand span,.lp-foot p{font-size:13px;color:var(--muted)}
+.lp-foot h4{font-family:var(--fd);font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--faint);margin-bottom:12px}
+.lp-foot a{display:block;font-size:13.5px;color:var(--ink-2);padding:4px 0}
+.lp-foot a:hover{color:var(--wood)}
+.lp-foot .bot{margin-top:32px;padding-top:18px;border-top:1px solid var(--line);font-size:12.5px;color:var(--faint);display:flex;justify-content:space-between}
+
+/* ============================================================
+   2. AUTH
+   ============================================================ */
+.auth{display:grid;grid-template-columns:1fr 1fr;min-height:640px}
+.auth .side{background:var(--wood-deep);color:#F4ECE3;padding:44px;display:flex;flex-direction:column;justify-content:space-between;position:relative;overflow:hidden}
+.auth .side img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.32}
+.auth .side::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(46,28,18,.55),rgba(46,28,18,.92))}
+.auth .side > *{position:relative;z-index:1}
+.auth .side h2{font-size:30px;letter-spacing:-.03em;max-width:16ch;margin-top:auto}
+.auth .side p{color:#D5C6B9;margin-top:12px;font-size:14.5px;max-width:38ch}
+.auth .side .stats{display:flex;gap:24px;margin-top:28px;padding-top:20px;border-top:1px solid rgba(255,255,255,.16)}
+.auth .side .stats b{font-family:var(--fd);font-size:22px;display:block}
+.auth .side .stats span{font-size:12px;color:#C8B8AA}
+.auth .form{padding:48px 56px;display:flex;flex-direction:column;justify-content:center;background:var(--surface)}
+.auth .form .in{max-width:380px;width:100%;margin:0 auto}
+.auth .form h1{font-size:28px;letter-spacing:-.03em}
+.auth .form .sub{color:var(--muted);font-size:14.5px;margin:8px 0 28px}
+.field{margin-bottom:16px}
+.field label{display:block;font-size:13px;font-weight:600;margin-bottom:6px}
+.input{display:flex;align-items:center;gap:10px;height:46px;padding:0 14px;border:1px solid var(--line-2);border-radius:var(--r-s);background:var(--surface-2);font-size:14.5px;color:var(--faint)}
+.input svg{width:17px;height:17px;fill:none;stroke:var(--faint);stroke-width:1.9}
+.input.focus{border-color:var(--wood);background:#fff;box-shadow:0 0 0 3px rgba(109,67,39,.12);color:var(--ink)}
+.row{display:flex;justify-content:space-between;align-items:center;font-size:13px;margin:4px 0 22px}
+.row a{color:var(--wood);font-weight:600}
+.sep{display:flex;align-items:center;gap:12px;color:var(--faint);font-size:12px;margin:22px 0}
+.sep::before,.sep::after{content:"";flex:1;height:1px;background:var(--line)}
+.auth .alt{text-align:center;font-size:13.5px;color:var(--muted)}
+.auth .alt a{color:var(--wood);font-weight:600}
+
+/* ============================================================
+   3. PORTAL SHELL (dipakai Buyer, Operator, Admin)
+   Satu shell, aksen berbeda per peran: buyer=wood, operator=accent, admin=teal
+   ============================================================ */
+.shell{display:grid;grid-template-columns:236px 1fr;min-height:680px;background:#F4F0EA;--role:var(--wood);--role-soft:var(--wood-soft)}
+.shell.op{--role:var(--role-op);--role-soft:#F9E6D7}
+.shell.adm{--role:var(--role-adm);--role-soft:#DDEEEB}
+.sb{background:var(--wood-deep);color:#C9BBAE;padding:18px 12px;display:flex;flex-direction:column;gap:6px}
+.sb .brand{display:flex;gap:10px;align-items:center;padding:4px 8px 16px;margin-bottom:8px;border-bottom:1px solid rgba(255,255,255,.08)}
+.sb .brand .logo{background:rgba(255,255,255,.08);color:#fff;width:34px;height:34px;font-size:12.5px}
+.sb .brand b{color:#fff;font-family:var(--fd);font-size:14px;display:block;line-height:1.2}
+.sb .brand span{font-size:11px;color:#8E7F73}
+.sb .who{margin:6px 4px 14px;padding:12px;border-radius:12px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.07)}
+.sb .who small{font-size:10.5px;letter-spacing:.08em;color:var(--role);font-weight:700;font-family:var(--fd);background:rgba(255,255,255,.06);padding:2px 7px;border-radius:99px}
+.sb .who b{display:block;color:#fff;font-family:var(--fd);font-size:13.5px;margin-top:8px}
+.sb .who span{font-size:11.5px;color:#9B8C80}
+.sb .lbl{font-family:var(--fd);font-size:10.5px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#7C6E63;padding:10px 10px 4px}
+.sb a.nav{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:9px;font-size:13.5px;font-weight:500;color:#C9BBAE;position:relative}
+.sb a.nav svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.sb a.nav:hover{background:rgba(255,255,255,.05);color:#fff}
+.sb a.nav.on{background:rgba(255,255,255,.09);color:#fff;font-weight:600}
+.sb a.nav.on::before{content:"";position:absolute;left:-12px;top:8px;bottom:8px;width:3px;border-radius:0 3px 3px 0;background:var(--accent)}
+.sb a.nav .cnt{margin-left:auto;min-width:20px;height:20px;padding:0 6px;border-radius:99px;background:var(--accent);color:#fff;font-size:11px;font-weight:700;display:grid;place-items:center;font-family:var(--fd)}
+.sb .foot{margin-top:auto;padding-top:12px;border-top:1px solid rgba(255,255,255,.08)}
+
+.main{padding:26px 30px 34px;min-width:0}
+.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:24px;gap:16px}
+.crumb{font-size:12.5px;color:var(--muted);margin-bottom:4px}
+.top h1{font-size:26px;letter-spacing:-.03em;font-weight:700}
+.top .right{display:flex;gap:8px;align-items:center}
+.search{display:flex;align-items:center;gap:8px;height:38px;padding:0 12px;border-radius:var(--r-s);border:1px solid var(--line);background:var(--surface);font-size:13px;color:var(--faint);width:220px}
+.search svg{width:15px;height:15px;fill:none;stroke:var(--faint);stroke-width:2}
+
+.kpi{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:20px}
+.kpi .k{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-m);padding:18px}
+.kpi .k .row1{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:12px}
+.kpi .k .ic{width:36px;height:36px;border-radius:10px;background:var(--role-soft);color:var(--role)}
+.kpi .k .ic svg{width:18px;height:18px}
+.kpi .k small{font-size:12.5px;color:var(--muted);font-weight:500}
+.kpi .k b{display:block;font-family:var(--fd);font-size:28px;font-weight:700;letter-spacing:-.03em;line-height:1.1;margin-top:4px}
+.kpi .k .delta{font-size:12px;margin-top:6px;color:var(--ok);font-weight:600}
+.kpi .k .delta.dn{color:var(--bad)}
+
+.cols{display:grid;grid-template-columns:1.6fr 1fr;gap:16px;align-items:start}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-m);overflow:hidden}
+.panel .ph{display:flex;justify-content:space-between;align-items:center;padding:16px 20px;border-bottom:1px solid var(--line)}
+.panel .ph h3{font-size:15.5px;font-weight:600}
+.panel .ph a{font-size:12.5px;color:var(--role);font-weight:600}
+table{width:100%;border-collapse:collapse;font-size:13.5px}
+th{text-align:left;font-family:var(--fd);font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--faint);font-weight:700;padding:11px 20px;background:var(--surface-2);border-bottom:1px solid var(--line)}
+td{padding:13px 20px;border-bottom:1px solid var(--line);vertical-align:middle}
+tr:last-child td{border-bottom:0}
+td b{font-family:var(--fd);font-weight:600}
+td small{display:block;color:var(--muted);font-size:12px}
+.mono{font-variant-numeric:tabular-nums;font-feature-settings:"tnum"}
+
+.timeline{padding:18px 20px;display:flex;flex-direction:column;gap:0}
+.tl{display:grid;grid-template-columns:22px 1fr auto;gap:12px;padding-bottom:16px;position:relative}
+.tl::before{content:"";position:absolute;left:7px;top:18px;bottom:0;width:2px;background:var(--line)}
+.tl:last-child{padding-bottom:0}.tl:last-child::before{display:none}
+.tl .dot{width:16px;height:16px;border-radius:50%;border:2px solid var(--line-2);background:#fff;margin-top:2px;z-index:1}
+.tl.done .dot{background:var(--role);border-color:var(--role)}
+.tl.now .dot{border-color:var(--accent);background:#fff;box-shadow:0 0 0 4px var(--accent-soft)}
+.tl b{display:block;font-family:var(--fd);font-size:13.5px;font-weight:600}
+.tl span{font-size:12px;color:var(--muted)}
+.tl time{font-size:11.5px;color:var(--faint);white-space:nowrap}
+
+.progress{height:6px;border-radius:99px;background:var(--line);overflow:hidden}
+.progress i{display:block;height:100%;border-radius:99px;background:var(--role)}
+.mini{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:20px}
+.mini .k{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-m);padding:18px 20px}
+.mini small{font-family:var(--fd);font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--faint);font-weight:700}
+.mini b{display:block;font-family:var(--fd);font-size:20px;margin-top:6px;letter-spacing:-.02em}
+.mini .progress{margin-top:12px}
+
+/* Operator + Admin extras */
+.tabs{display:flex;gap:6px;padding:6px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r-s);margin-bottom:18px;overflow:auto}
+.tab{padding:8px 14px;border-radius:7px;font-size:13px;font-weight:600;font-family:var(--fd);color:var(--muted);white-space:nowrap}
+.tab.on{background:var(--role);color:#fff}
+.formcard{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-m);padding:22px}
+.fg{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.fg .full{grid-column:1/-1}
+.fg label{display:block;font-size:12.5px;font-weight:600;margin-bottom:6px}
+.fg .inp{height:42px;border-radius:9px;border:1px solid var(--line-2);background:var(--surface-2);padding:0 12px;display:flex;align-items:center;font-size:13.5px;color:var(--ink)}
+.fg .inp.ro{background:#F1ECE5;color:var(--faint)}
+.fg small{display:block;color:var(--faint);font-size:11.5px;margin-top:5px}
+.actions{display:flex;justify-content:flex-end;gap:8px;margin-top:20px;padding-top:16px;border-top:1px solid var(--line)}
+.chart{padding:20px;display:flex;align-items:flex-end;gap:10px;height:220px}
+.chart .bar{flex:1;background:var(--role-soft);border-radius:6px 6px 0 0;position:relative;display:flex;align-items:flex-end}
+.chart .bar i{display:block;width:100%;border-radius:6px 6px 0 0;background:var(--role);opacity:.85}
+.chart .bar.hl i{background:var(--accent);opacity:1}
+.chart .bar::after{content:attr(data-l);position:absolute;bottom:-22px;left:0;right:0;text-align:center;font-size:11px;color:var(--faint)}
+.pad{padding:18px 20px}
+
+/* Design notes strip */
+.notes{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:10px}
+.notes .n{background:#fff;border-radius:var(--r-m);padding:18px 20px;font-size:13px;color:var(--muted)}
+.notes .n b{display:block;font-family:var(--fd);color:var(--ink);font-size:14.5px;margin-bottom:6px}
+.sw{display:flex;gap:6px;margin-top:10px}
+.sw i{width:26px;height:26px;border-radius:7px;display:block;border:1px solid rgba(0,0,0,.06)}
+</style>
+</head>
+<body>
+
+<nav class="mk-bar">
+  <strong>Mockup v2</strong>
+  <a href="#s0" class="on">Tokens</a>
+  <a href="#s1">Landing</a>
+  <a href="#s2">Auth</a>
+  <a href="#s3">Buyer</a>
+  <a href="#s4">Operator</a>
+  <a href="#s5">Admin</a>
+  <div class="mk-pals">
+    <span>Palet:</span>
+    <button data-pal="a" class="on"><i><b style="background:#2E1C12"></b><b style="background:#6D4327"></b><b style="background:#C2703A"></b><b style="background:#F6F1EA"></b></i>A · Walnut</button>
+    <button data-pal="b"><i><b style="background:#1B120C"></b><b style="background:#5A3A1E"></b><b style="background:#B07F2A"></b><b style="background:#F5F1EA"></b></i>B · Brass</button>
+    <button data-pal="c"><i><b style="background:#18301F"></b><b style="background:#2F5D45"></b><b style="background:#C28432"></b><b style="background:#F4F3EC"></b></i>C · Forest</button>
+    <button data-pal="d"><i><b style="background:#1C1D21"></b><b style="background:#3B3D42"></b><b style="background:#B5653B"></b><b style="background:#F3F2F0"></b></i>D · Copper</button>
+  </div>
+</nav>
+<script>
+document.querySelectorAll('.mk-pals button').forEach(b=>b.onclick=()=>{
+  document.body.dataset.pal=b.dataset.pal==='a'?'':b.dataset.pal;
+  document.querySelectorAll('.mk-pals button').forEach(x=>x.classList.toggle('on',x===b));
+});
+</script>
+
+<!-- ============================================================
+     0. TOKENS / ARAH
+     ============================================================ -->
+<section id="s0" class="wrap">
+  <div class="mk-label"><b>0. Arah desain</b><span>Yang berubah vs. versi sekarang — bukan ganti brand, tapi rapikan.</span></div>
+  <div class="notes">
+    <div class="n"><b>Palet ditahan, dirapikan</b>Timber hangat tetap. Biru-abu gelap sidebar admin diganti espresso (<span style="font-family:monospace">#2E1C12</span>) supaya satu keluarga.
+      <div class="sw"><i style="background:#2E1C12"></i><i style="background:#6D4327"></i><i style="background:#C2703A"></i><i style="background:#F6F1EA"></i><i style="background:#1F5E57"></i></div></div>
+    <div class="n"><b>Tipografi lebih tenang</b>Display Outfit untuk judul & angka KPI, Jakarta Sans 15px/1.6 untuk badan. Skala judul turun 1 tingkat; label uppercase 11–12px.</div>
+    <div class="n"><b>Kartu, bukan bayangan</b>Garis 1px <span style="font-family:monospace">#E7DCCF</span>, radius 16. Bayangan hanya 2 level, hover naik 2px saja. Hilangkan glassmorphism/blur berlebihan.</div>
+    <div class="n"><b>Satu shell untuk 3 portal</b>Sidebar, topbar, KPI, tabel identik. Peran dibedakan lewat satu aksen: Buyer walnut, Operator terracotta, Admin teal.</div>
+  </div>
+</section>
+
+<!-- ============================================================
+     1. LANDING
+     ============================================================ -->
+<section id="s1" class="wrap">
+  <div class="mk-label"><b>1. Landing page</b><span>customer/landing.html</span></div>
+  <div class="artboard lp">
+    <header class="wrap lp-nav">
+      <a class="lp-brand"><span class="logo">SA</span><span><b>CV. Sumber Artha</b><small>Manufaktur Komponen Laci Dovetail</small></span></a>
+      <nav class="lp-links"><a>Keunggulan</a><a>Material</a><a>Alur MTO</a><a>Portofolio</a><a>Kemitraan</a></nav>
+      <div class="lp-cta"><a class="btn btn-g btn-sm">Masuk Buyer</a><a class="btn btn-p btn-sm">Ajukan Pesanan</a></div>
+    </header>
+
+    <div class="wrap lp-hero">
+      <div>
+        <span class="lp-badge"><i><svg viewBox="0 0 24 24"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/></svg></i>Mitra subkontraktor ekspor · Pasuruan, Jawa Timur</span>
+        <h1>Komponen laci kayu <em>dovetail</em> presisi, tanpa selisih bahan.</h1>
+        <p class="lead">Manufaktur Make-to-Order untuk eksportir furnitur. Pola potong 2D dihitung dengan kerf 3 mm &amp; alur dovetail 4 mm — stok konsinyasi dan progres produksi terlihat real-time.</p>
+        <div class="btns"><a class="btn btn-p"><svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="18" x2="12" y2="12"/><line x1="9" y1="15" x2="15" y2="15"/></svg>Ajukan Pesanan &amp; Upload Drawing</a><a class="btn btn-s">Lihat Alur MTO</a></div>
+        <div class="lp-facts">
+          <div><b>3 mm</b><span>Kerf gergaji</span></div>
+          <div><b>4 mm</b><span>Alur dovetail</span></div>
+          <div><b>1220×2440</b><span>Lembar standar</span></div>
+          <div><b>TOP 90</b><span>Termin B2B</span></div>
+        </div>
+      </div>
+      <div class="lp-visual">
+        <div class="main"><img src="../assets/02-dovetail-drawer-corner-detail.webp" alt="Sambungan dovetail" /></div>
+        <div class="sub"><img src="../assets/Figure-3-Cutting-wood-with-band-saw.jpg" alt="Pemotongan kayu" /></div>
+        <div class="chip"><span class="ic ic-accent"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/><path d="M9 21V9"/></svg></span><span><b>Zero material gap</b><span>Estimasi lembar akurat</span></span></div>
+      </div>
+    </div>
+
+    <div class="lp-strip"><div class="wrap in">
+      <div class="it"><span class="ic"><svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></span><span><b>3 mm kerf &amp; 4 mm dovetail</b><span>Kalkulasi presisi mesin potong</span></span></div>
+      <div class="it"><span class="ic"><svg viewBox="0 0 24 24"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg></span><span><b>Transparansi konsinyasi</b><span>Stok bahan titipan tercatat</span></span></div>
+      <div class="it"><span class="ic"><svg viewBox="0 0 24 24"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg></span><span><b>Live PO tracking</b><span>Portal, WhatsApp &amp; email</span></span></div>
+      <div class="it"><span class="ic"><svg viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg></span><span><b>TOP 90 hari</b><span>Termin fleksibel B2B</span></span></div>
+    </div></div>
+
+    <div class="lp-sec"><div class="wrap">
+      <div class="lp-head"><span class="eyebrow">Nilai jual utama</span><h2>Kenapa produksi laci Anda layak diserahkan ke kami?</h2><p>Proses manufaktur kayu konvensional, dimodernisasi dengan sistem digital terpadu.</p></div>
+      <div class="feat">
+        <div class="card"><span class="ic"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/><path d="M9 21V9"/></svg></span><h3>Engine optimasi potong 2D</h3><p>Estimasi lembaran dihitung algoritmik: kerf 3 mm, sambungan dovetail 4 mm, aturan guillotine cut. Menghapus selisih hitung bahan antara buyer dan pabrik.</p><span class="pill pill-wood tag">Zero material gap</span></div>
+        <div class="card"><span class="ic"><svg viewBox="0 0 24 24"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg></span><h3>Transparansi konsinyasi bahan baku</h3><p>Semua lembaran yang Anda kirim tercatat digital: riwayat penerimaan, pemakaian per nomor PO, dan saldo sisa stok kapan saja.</p><span class="pill pill-wood tag">Stok real-time</span></div>
+        <div class="card"><span class="ic"><svg viewBox="0 0 24 24"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg></span><h3>Live PO tracking &amp; notifikasi</h3><p>Tahapan Cutting, Assembly, QC, hingga Shipping terlihat langsung — notifikasi otomatis ke WhatsApp dan email Anda.</p><span class="pill pill-wood tag">Portal · WA · Email</span></div>
+        <div class="card"><span class="ic"><svg viewBox="0 0 24 24"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg></span><h3>Sertifikasi QC digital</h3><p>Setiap komponen diuji kesikuan (squareness) dan dimensi. Surat Jalan hanya terbit setelah lolos QC dan mendapat sertifikat kelayakan kirim.</p><span class="pill pill-wood tag">QC sebelum kirim</span></div>
+      </div>
+    </div></div>
+
+    <div class="lp-sec alt"><div class="wrap">
+      <div class="lp-head"><span class="eyebrow">Spesifikasi teknis</span><h2>Material &amp; standar presisi</h2><p>Bahan baku pasokan mitra diproses menjadi komponen laci utuh: front, back, side L/R, dan bottom.</p></div>
+      <div class="mat">
+        <div class="card"><div class="top"><div class="kind"><span class="ic"><svg viewBox="0 0 24 24"><rect x="2" y="7" width="20" height="15" rx="2"/><path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"/></svg></span><span class="pill pill-wood">Dinding laci</span></div><h3>LVB Poplar</h3><small>Laminated Veneer Board</small></div><dl><div><dt>Ukuran</dt><dd>1220 × 2440 mm</dd></div><div><dt>Peruntukan</dt><dd>Front, Back, Side L/R</dd></div></dl><p>Mendukung arah serat memanjang (long grain) untuk estetika ekspor dan kekuatan sambungan.</p></div>
+        <div class="card"><div class="top"><div class="kind"><span class="ic"><svg viewBox="0 0 24 24"><rect x="2" y="7" width="20" height="15" rx="2"/><path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"/></svg></span><span class="pill pill-wood">Dinding laci</span></div><h3>LVB Sengon</h3><small>Laminated Veneer Board</small></div><dl><div><dt>Ukuran</dt><dd>1220 × 2440 mm</dd></div><div><dt>Peruntukan</dt><dd>Front, Back, Side L/R</dd></div></dl><p>Kompresi kerf 3 mm dan alur dovetail 4 mm untuk mencegah retak tepi.</p></div>
+        <div class="card"><div class="top"><div class="kind"><span class="ic"><svg viewBox="0 0 24 24"><rect x="1" y="4" width="22" height="16" rx="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg></span><span class="pill pill-wood">Alas laci</span></div><h3>Plywood / MDF</h3><small>Ketebalan 12 mm</small></div><dl><div><dt>Ukuran</dt><dd>1220 × 2440 mm</dd></div><div><dt>Peruntukan</dt><dd>Drawer Base</dd></div></dl><p>Dipotong presisi mengikuti groove panel dinding agar perakitan siku dan kokoh.</p></div>
+      </div>
+      <div class="rules">
+        <div class="rule"><b class="n">01</b><div><strong>Aturan guillotine cut</strong><p>Jalur potong lurus putus ujung-ke-ujung sesuai mesin gergaji industri.</p></div></div>
+        <div class="rule"><b class="n">02</b><div><strong>Kontrol arah serat</strong><p>Orientasi panel dikunci agar pola serat seragam sesuai standar ekspor.</p></div></div>
+        <div class="rule"><b class="n">03</b><div><strong>Manajemen offcut</strong><p>Sisa potongan ≥ 100 × 100 mm didata untuk dialokasikan kembali.</p></div></div>
+      </div>
+    </div></div>
+
+    <div class="lp-sec"><div class="wrap">
+      <div class="lp-head"><span class="eyebrow">5 langkah</span><h2>Alur kemitraan Make-to-Order</h2><p>Dari pengajuan gambar kerja hingga pengiriman bertahap ke gudang Anda.</p></div>
+      <div class="flow">
+        <div class="step"><span class="n">01</span><h3>Registrasi &amp; unggah drawing</h3><p>Masukkan dimensi laci, kuantitas unit, dan berkas gambar kerja teknis.</p></div>
+        <div class="step"><span class="n">02</span><h3>Penawaran &amp; kontrak digital</h3><p>Tinjau quotation presisi, setujui kontrak yang mengunci toleransi ukuran.</p></div>
+        <div class="step"><span class="n">03</span><h3>DP &amp; kirim bahan baku</h3><p>Bayar uang muka, kirim lembaran LVB dan drawer base untuk dicatat konsinyasi.</p></div>
+        <div class="step"><span class="n">04</span><h3>Produksi teroptimasi</h3><p>Potong sesuai pola 2D. Progres cutting, assembly, dan QC tampil real-time.</p></div>
+        <div class="step"><span class="n">05</span><h3>QC &amp; kirim bertahap</h3><p>±350 pcs per truk, lengkap Surat Jalan dan invoice parsial otomatis.</p></div>
+      </div>
+    </div></div>
+
+    <div class="lp-sec alt"><div class="wrap">
+      <div class="lp-head"><span class="eyebrow">Portofolio</span><h2>Dokumentasi produksi &amp; teknologi potong 2D</h2></div>
+      <div class="gal">
+        <figure><img src="../assets/02-dovetail-drawer-corner-detail.webp" alt="" /><figcaption><b>Sambungan dovetail LVB Poplar &amp; Sengon</b><span>Halus, siku, siap rakit</span></figcaption></figure>
+        <figure><img src="../assets/visual.png" alt="" /><figcaption><b>Visualisasi pola potong 2D</b><span>Lembar 1220 × 2440 mm</span></figcaption></figure>
+        <figure><img src="../assets/lantai.png" alt="" /><figcaption><b>Lantai produksi &amp; mesin gergaji</b><span>Pasuruan, Jawa Timur</span></figcaption></figure>
+      </div>
+    </div></div>
+
+    <div class="lp-sec"><div class="wrap">
+      <div class="lp-head"><span class="eyebrow">Kemitraan B2B</span><h2>Keuntungan jangka panjang</h2></div>
+      <div class="part">
+        <div class="card"><span class="ic"><svg viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg></span><h3>Skema kredit TOP 90 hari</h3><p>Tempo 90 hari sejak Surat Jalan/Invoice terbit, DP 30–50%, untuk mitra dengan riwayat kredit baik.</p></div>
+        <div class="card"><span class="ic"><svg viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg></span><h3>Loyalty discount &amp; prioritas antrean</h3><p>Frekuensi order tinggi dan pelunasan tepat waktu membuka potongan harga serta prioritas jadwal mesin.</p><div class="tiers"><span>Bronze</span><span>Silver</span><span class="g">Gold</span><span>Platinum</span></div></div>
+        <div class="card"><span class="ic"><svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><polyline points="9 12 11 14 15 10"/></svg></span><h3>Garansi klaim terstruktur (RMA)</h3><p>Ajukan klaim berbasis foto/video untuk unit di luar toleransi — diganti unit baru atau credit note.</p></div>
+      </div>
+      <div class="quote">
+        <div class="mark">&ldquo;</div>
+        <div><blockquote>Sejak bermitra, selisih hitung kebutuhan lembar LVB Poplar kami turun drastis. Live tracking dan laporan stok titipan sangat membantu PPIC mengatur jadwal kontainer ekspor.</blockquote><div class="who"><span class="av">MP</span><span><b>Manajer Pengadaan &amp; PPIC</b>Perusahaan eksportir furnitur — Jawa Timur</span></div></div>
+      </div>
+    </div></div>
+
+    <div class="lp-cta"><div class="wrap"><div class="box">
+      <div><h2>Siap mengajukan drawing pertama Anda?</h2><p>Daftar sebagai mitra buyer dan dapatkan kalkulasi kebutuhan material yang presisi.</p></div>
+      <div class="btns"><a class="btn btn-accent">Daftar Akun Buyer</a><a class="btn btn-s">Masuk Portal Klien</a></div>
+    </div></div></div>
+
+    <footer class="lp-foot"><div class="wrap">
+      <div class="top">
+        <div><div class="brand"><span class="logo">SA</span><span><b>CV. Sumber Artha</b><span>Subkontraktor komponen laci kayu (dovetail drawer box)</span></span></div><p>Desa Sidowayah, Kec. Beji, Kab. Pasuruan, Jawa Timur</p></div>
+        <div><h4>Tautan cepat</h4><a>Login portal</a><a>Registrasi buyer</a><a>Alur pemesanan</a><a>Kapabilitas material</a></div>
+        <div><h4>Navigasi</h4><a>Keunggulan sistem</a><a>Portofolio &amp; fasilitas</a><a>Kemitraan B2B</a><a>Kembali ke atas</a></div>
+      </div>
+      <div class="bot"><span>© 2026 CV. Sumber Artha. Seluruh hak cipta dilindungi.</span><span>Pasuruan · Jawa Timur</span></div>
+    </div></footer>
+  </div>
+  <p class="note"><b>Perubahan kunci:</b> headline diperpendek dan headline em-word pakai aksen; 4 fakta teknis di bawah CTA menggantikan badge panjang; strip highlight jadi satu baris ber-border; kartu fitur/material pakai ikon + pill tag, tanpa gradient/shadow berat; langkah MTO jadi 5 kartu sejajar (bukan timeline vertikal panjang); galeri jadi grid foto dengan caption overlay; CTA akhir satu blok gelap dengan tombol terracotta; testimoni jadi band gelap — memberi ritme terang–gelap.</p>
+</section>
+
+<!-- ============================================================
+     2. AUTH
+     ============================================================ -->
+<section id="s2" class="wrap">
+  <div class="mk-label"><b>2. Auth — Login Buyer</b><span>auth/login.html (pola sama untuk adminlogin.html &amp; register.html)</span></div>
+  <div class="artboard">
+    <div class="auth">
+      <div class="side">
+        <img src="../assets/02-dovetail-drawer-corner-detail.webp" alt="" />
+        <a class="lp-brand" style="color:#fff"><span class="logo" style="background:rgba(255,255,255,.1)">SA</span><span><b style="color:#fff">CV. Sumber Artha</b><small style="color:#C8B8AA">Portal Manufaktur MTO</small></span></a>
+        <div>
+          <h2>Portal produksi komponen laci Anda.</h2>
+          <p>Pantau PO, stok konsinyasi, dan progres produksi dalam satu tempat.</p>
+          <div class="stats"><div><b>±350</b><span>pcs per truk</span></div><div><b>3+4 mm</b><span>kerf &amp; dovetail</span></div><div><b>TOP 90</b><span>hari termin</span></div></div>
+        </div>
+      </div>
+      <div class="form"><div class="in">
+        <h1>Masuk ke portal</h1>
+        <p class="sub">Gunakan email perusahaan yang sudah terverifikasi.</p>
+        <div class="field"><label>Email perusahaan</label><div class="input focus"><svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-10 6L2 7"/></svg>procurement@jayafurniture.co.id</div></div>
+        <div class="field"><label>Kata sandi</label><div class="input"><svg viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>••••••••••••</div></div>
+        <div class="row"><label style="display:flex;gap:8px;align-items:center;font-weight:500"><span style="width:16px;height:16px;border-radius:4px;border:1.5px solid var(--wood);display:inline-block;background:var(--wood)"></span>Ingat saya</label><a>Lupa kata sandi?</a></div>
+        <a class="btn btn-p" style="width:100%">Masuk</a>
+        <div class="sep">BELUM PUNYA AKUN BUYER?</div>
+        <a class="btn btn-s" style="width:100%">Daftar sebagai mitra buyer</a>
+      </div></div>
+    </div>
+  </div>
+  <p class="note"><b>Perubahan kunci:</b> split-screen — panel kiri gelap dengan foto produk &amp; 3 angka kunci (brand + trust), kanan form bersih satu kolom. Menggantikan layout 3 kolom berbingkai dekoratif yang menyita perhatian dari form. Admin login: panel kiri teal, label "Portal Admin &amp; Operator".</p>
+</section>
+
+<!-- ============================================================
+     3. BUYER PORTAL
+     ============================================================ -->
+<section id="s3" class="wrap">
+  <div class="mk-label"><b>3. Portal Buyer — Dashboard</b><span>customer/buyer/dashboard.html · pola sama untuk pengajuan-po, quotation-kontrak, tracking-tagihan</span></div>
+  <div class="artboard">
+    <div class="shell">
+      <aside class="sb">
+        <div class="brand"><span class="logo">SA</span><span><b>Sumber Artha</b><span>Portal Buyer</span></span></div>
+        <div class="who"><small>B2B BUYER</small><b>PT Jaya Furniture Ekspor</b><span>PIC: Ir. Hendra Kusuma</span><br/><span class="pill pill-wood" style="margin-top:8px;height:20px">Gold · -5%</span></div>
+        <span class="lbl">Alur pemesanan MTO</span>
+        <a class="nav on"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>Ringkasan dashboard</a>
+        <a class="nav"><svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="18" x2="12" y2="12"/></svg>01 · Pengajuan PO &amp; drawing</a>
+        <a class="nav"><svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M16 13H8"/><path d="M16 17H8"/></svg>02 · Quotation, kontrak &amp; DP<span class="cnt">1</span></a>
+        <a class="nav"><svg viewBox="0 0 24 24"><rect x="1" y="3" width="15" height="13"/><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>03 · Tracking, surat jalan &amp; RMA</a>
+        <span class="lbl">Informasi</span>
+        <a class="nav"><svg viewBox="0 0 24 24"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>Kembali ke landing</a>
+        <div class="foot"><a class="nav"><svg viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>Keluar</a></div>
+      </aside>
+      <main class="main">
+        <div class="top">
+          <div><div class="crumb">Portal Buyer / Ringkasan</div><h1>Selamat datang, Hendra</h1></div>
+          <div class="right"><span class="search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>Cari nomor PO…</span><a class="btn btn-p btn-sm">+ Pengajuan PO baru</a></div>
+        </div>
+        <div class="kpi">
+          <div class="k"><div class="row1"><span class="ic"><svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg></span><span class="pill pill-info">Aktif</span></div><small>PO dalam produksi</small><b class="mono">3</b><div class="delta">2 siap kirim minggu ini</div></div>
+          <div class="k"><div class="row1"><span class="ic"><svg viewBox="0 0 24 24"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg></span><span class="pill pill-ok">Sehat</span></div><small>Saldo stok konsinyasi</small><b class="mono">412 <span style="font-size:15px;color:var(--muted);font-weight:500">lembar</span></b><div class="delta">Cukup untuk 2 PO</div></div>
+          <div class="k"><div class="row1"><span class="ic"><svg viewBox="0 0 24 24"><rect x="1" y="4" width="22" height="16" rx="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg></span><span class="pill pill-warn">Jatuh tempo</span></div><small>Tagihan belum lunas</small><b class="mono">Rp 84,6 jt</b><div class="delta dn">1 invoice dalam 12 hari</div></div>
+          <div class="k"><div class="row1"><span class="ic"><svg viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg></span><span class="pill pill-wood">Gold</span></div><small>Loyalty tier</small><b>Gold -5%</b><div class="delta">Rp 12,4 jt lagi ke Platinum</div></div>
+        </div>
+        <div class="cols">
+          <div class="panel">
+            <div class="ph"><h3>PO berjalan</h3><a>Lihat semua →</a></div>
+            <table>
+              <thead><tr><th>No. PO</th><th>Produk</th><th>Qty</th><th>Progres</th><th>Status</th></tr></thead>
+              <tbody>
+                <tr><td><b>PO-2026-0412</b><small>18 Des 2026</small></td><td>Drawer box LVB Poplar<small>500 × 350 × 180 mm</small></td><td class="mono">1.200 pcs</td><td style="min-width:120px"><div class="progress"><i style="width:62%"></i></div><small class="mono" style="margin-top:4px">62% · Assembly</small></td><td><span class="pill pill-info pill-dot">Produksi</span></td></tr>
+                <tr><td><b>PO-2026-0408</b><small>11 Des 2026</small></td><td>Drawer box LVB Sengon<small>450 × 400 × 200 mm</small></td><td class="mono">800 pcs</td><td style="min-width:120px"><div class="progress"><i style="width:94%"></i></div><small class="mono" style="margin-top:4px">94% · QC</small></td><td><span class="pill pill-warn pill-dot">QC</span></td></tr>
+                <tr><td><b>PO-2026-0397</b><small>28 Nov 2026</small></td><td>Drawer base Plywood 12 mm<small>600 × 400 mm</small></td><td class="mono">900 pcs</td><td style="min-width:120px"><div class="progress"><i style="width:100%"></i></div><small class="mono" style="margin-top:4px">100% · Siap kirim</small></td><td><span class="pill pill-ok pill-dot">Siap kirim</span></td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="panel">
+            <div class="ph"><h3>Timeline PO-2026-0412</h3><span class="pill pill-wood">Tahap 3 / 5</span></div>
+            <div class="timeline">
+              <div class="tl done"><span class="dot"></span><div><b>Drawing disetujui</b><span>Kontrak &amp; DP terverifikasi</span></div><time>02 Des</time></div>
+              <div class="tl done"><span class="dot"></span><div><b>Cutting selesai</b><span>Pola 2D · 41 lembar terpakai</span></div><time>06 Des</time></div>
+              <div class="tl now"><span class="dot"></span><div><b>Assembly dovetail</b><span>720 dari 1.200 unit selesai</span></div><time>Sekarang</time></div>
+              <div class="tl"><span class="dot"></span><div><b>QC inspection</b><span>Squareness &amp; dimensi</span></div><time>—</time></div>
+              <div class="tl"><span class="dot"></span><div><b>Pengiriman</b><span>±350 pcs per truk</span></div><time>—</time></div>
+            </div>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+  <p class="note"><b>Perubahan kunci:</b> sidebar gelap konsisten (walnut) dengan profil mitra sebagai kartu; 4 kartu KPI dengan pill status; tabel PO pakai progress bar + pill status, bukan teks status panjang; panel timeline di kanan menunjukkan 5 tahap produksi. Halaman buyer lain memakai shell yang sama: form PO jadi 2 kolom bertahap, tracking jadi kartu per PO + tabel surat jalan/tagihan, quotation jadi kartu perbandingan + tombol setujui.</p>
+</section>
+
+<!-- ============================================================
+     4. OPERATOR PORTAL
+     ============================================================ -->
+<section id="s4" class="wrap">
+  <div class="mk-label"><b>4. Portal Operator</b><span>operator/dashboard.html — aksen terracotta</span></div>
+  <div class="artboard">
+    <div class="shell op">
+      <aside class="sb">
+        <div class="brand"><span class="logo">SA</span><span><b>Sumber Artha</b><span>Portal Operator</span></span></div>
+        <div class="who"><small>OPERATOR · LT. PRODUKSI</small><b>Budi Santoso</b><span>Shift pagi · 08.00–16.00</span></div>
+        <span class="lbl">Hari ini</span>
+        <a class="nav on"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/><path d="M9 21V9"/></svg>Pekerjaan cutting saya<span class="cnt">4</span></a>
+        <a class="nav"><svg viewBox="0 0 24 24"><rect x="1" y="3" width="15" height="13"/><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>Surat jalan hari ini</a>
+        <a class="nav"><svg viewBox="0 0 24 24"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>Pelaporan lantai produksi</a>
+        <span class="lbl">Riwayat</span>
+        <a class="nav"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>Laporan selesai &amp; hasil QC</a>
+        <div class="foot"><a class="nav"><svg viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>Keluar</a></div>
+      </aside>
+      <main class="main">
+        <div class="top"><div><div class="crumb">Portal Operator / Lantai produksi</div><h1>Dashboard Operator</h1></div><div class="right"><span class="pill pill-warn pill-dot">4 pekerjaan menunggu</span></div></div>
+        <div class="tabs"><span class="tab on">1 · Selesai pemotongan</span><span class="tab">2 · Update tahapan</span><span class="tab">3 · Catat offcut</span><span class="tab">4 · Pemeriksaan QC</span></div>
+        <div class="cols">
+          <div class="formcard">
+            <h3 style="font-size:16px;margin-bottom:4px">Laporan penyelesaian pemotongan</h3>
+            <p style="font-size:13px;color:var(--muted);margin-bottom:18px">PO-2026-0412 · LVB Poplar 1220 × 2440 · pola 2D #A-14</p>
+            <div class="fg">
+              <div><label>Nomor PO</label><div class="inp">PO-2026-0412</div></div>
+              <div><label>Mesin / meja potong</label><div class="inp">Meja potong 02</div></div>
+              <div><label>Lembar terpakai</label><div class="inp">41 lembar</div></div>
+              <div><label>Unit dihasilkan</label><div class="inp">620 pcs</div></div>
+              <div class="full"><label>Waktu selesai</label><div class="inp ro">18/12/2026 14.32 · otomatis waktu sistem</div></div>
+            </div>
+            <div class="actions"><a class="btn btn-s btn-sm">Simpan draft</a><a class="btn btn-p btn-sm">Kirim laporan</a></div>
+          </div>
+          <div class="panel">
+            <div class="ph"><h3>Pekerjaan cutting saya</h3><span class="pill pill-wood">3 aktif</span></div>
+            <div class="pad" style="display:flex;flex-direction:column;gap:10px">
+              <div style="border:1px solid var(--line);border-left:3px solid var(--accent);border-radius:10px;padding:12px 14px"><div style="display:flex;justify-content:space-between"><b style="font-family:var(--fd);font-size:13.5px">PO-2026-0412</b><span class="pill pill-info">Cutting</span></div><small style="color:var(--muted);font-size:12px">LVB Poplar · 41 lembar · 620/1.200 pcs</small><div class="progress" style="margin-top:8px"><i style="width:52%"></i></div></div>
+              <div style="border:1px solid var(--line);border-radius:10px;padding:12px 14px"><div style="display:flex;justify-content:space-between"><b style="font-family:var(--fd);font-size:13.5px">PO-2026-0415</b><span class="pill pill-wood">Antre</span></div><small style="color:var(--muted);font-size:12px">LVB Sengon · 28 lembar · 600 pcs</small></div>
+              <div style="border:1px solid var(--line);border-radius:10px;padding:12px 14px"><div style="display:flex;justify-content:space-between"><b style="font-family:var(--fd);font-size:13.5px">PO-2026-0408</b><span class="pill pill-warn">QC</span></div><small style="color:var(--muted);font-size:12px">LVB Sengon · 33 lembar · 800 pcs</small></div>
+            </div>
+          </div>
+        </div>
+        <div class="mini">
+          <div class="k"><small>Surat jalan menunggu muat</small><b>2 truk</b><div class="progress"><i style="width:40%"></i></div></div>
+          <div class="k"><small>Offcut tercatat minggu ini</small><b>126 pcs</b><div class="progress"><i style="width:78%"></i></div></div>
+          <div class="k"><small>Lolos QC hari ini</small><b>1.420 / 1.500</b><div class="progress"><i style="width:94.6%"></i></div></div>
+        </div>
+      </main>
+    </div>
+  </div>
+  <p class="note"><b>Perubahan kunci:</b> 4 tab besar diganti segmented tabs hemat tinggi; form laporan pakai grid 2 kolom dengan input time yang jelas read-only; daftar pekerjaan tampil sebagai kartu ber-border kiri sesuai status; tambah 3 statistik ringkas bawah.</p>
+</section>
+
+<!-- ============================================================
+     5. ADMIN PORTAL
+     ============================================================ -->
+<section id="s5" class="wrap">
+  <div class="mk-label"><b>5. Portal Admin — Dashboard analitik</b><span>admin/dashboard.html · aksen teal; pola sama untuk cuting-optimize, inventaris-offcut, invoice, surat-jalan, transaksi-po, rma, adduser, monitoring-produksi</span></div>
+  <div class="artboard">
+    <div class="shell adm">
+      <aside class="sb">
+        <div class="brand"><span class="logo">SA</span><span><b>Sumber Artha</b><span>Portal Admin</span></span></div>
+        <span class="lbl" style="padding-top:4px">Operasional</span>
+        <a class="nav on"><svg viewBox="0 0 24 24"><path d="M3 3v18h18"/><polyline points="7 15 11 10 14 13 19 7"/></svg>Dashboard analitik</a>
+        <a class="nav"><svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>Transaksi PO</a>
+        <a class="nav"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/><path d="M9 21V9"/></svg>Optimasi pemotongan</a>
+        <a class="nav"><svg viewBox="0 0 24 24"><rect x="1" y="4" width="22" height="16" rx="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg>Inventaris offcut</a>
+        <a class="nav"><svg viewBox="0 0 24 24"><rect x="1" y="3" width="15" height="13"/><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>Surat jalan</a>
+        <a class="nav"><svg viewBox="0 0 24 24"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>Monitoring produksi</a>
+        <span class="lbl">Administrasi</span>
+        <a class="nav"><svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M16 13H8"/><path d="M16 17H8"/></svg>Invoice</a>
+        <a class="nav"><svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>RMA</a>
+        <a class="nav"><svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="20" y1="8" x2="20" y2="14"/><line x1="23" y1="11" x2="17" y2="11"/></svg>Manajemen pengguna</a>
+        <div class="foot"><a class="nav"><svg viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>Keluar</a></div>
+      </aside>
+      <main class="main">
+        <div class="top"><div><div class="crumb">Admin / Dashboard</div><h1>Dashboard analitik &amp; monitoring produksi</h1></div><div class="right"><a class="btn btn-s btn-sm">Desember 2026 ▾</a><a class="btn btn-p btn-sm">Ekspor laporan</a></div></div>
+        <div class="kpi">
+          <div class="k"><div class="row1"><span class="ic"><svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg></span><span class="pill pill-ok">+8%</span></div><small>PO aktif bulan ini</small><b class="mono">24</b><div class="delta">6 menunggu quotation</div></div>
+          <div class="k"><div class="row1"><span class="ic"><svg viewBox="0 0 24 24"><path d="M3 3v18h18"/><polyline points="7 15 11 10 14 13 19 7"/></svg></span><span class="pill pill-ok">Efisiensi 91%</span></div><small>Utilisasi lembaran</small><b class="mono">91,2%</b><div class="delta">+1,4% vs Nov</div></div>
+          <div class="k"><div class="row1"><span class="ic"><svg viewBox="0 0 24 24"><rect x="1" y="4" width="22" height="16" rx="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg></span><span class="pill pill-warn">Rp 212 jt</span></div><small>Piutang jatuh tempo</small><b class="mono">5 invoice</b><div class="delta dn">1 lewat 30 hari</div></div>
+          <div class="k"><div class="row1"><span class="ic"><svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></span><span class="pill pill-bad">1 terbuka</span></div><small>Klaim RMA</small><b class="mono">1</b><div class="delta">Avg respons 1,2 hari</div></div>
+        </div>
+        <div class="cols">
+          <div class="panel">
+            <div class="ph"><h3>Volume produksi per bulan (pcs)</h3><a>Detail →</a></div>
+            <div class="chart">
+              <div class="bar" data-l="Jul" style="height:58%"><i style="height:100%"></i></div>
+              <div class="bar" data-l="Agu" style="height:66%"><i style="height:100%"></i></div>
+              <div class="bar" data-l="Sep" style="height:72%"><i style="height:100%"></i></div>
+              <div class="bar" data-l="Okt" style="height:64%"><i style="height:100%"></i></div>
+              <div class="bar" data-l="Nov" style="height:84%"><i style="height:100%"></i></div>
+              <div class="bar hl" data-l="Des" style="height:100%"><i style="height:100%"></i></div>
+            </div>
+            <div style="height:24px"></div>
+          </div>
+          <div class="panel">
+            <div class="ph"><h3>Antrean butuh tindakan</h3></div>
+            <div class="pad" style="display:flex;flex-direction:column;gap:10px">
+              <div style="display:flex;justify-content:space-between;align-items:center;padding:11px 13px;border:1px solid var(--line);border-radius:10px"><span style="font-size:13px"><b style="font-family:var(--fd)">Quotation PO-2026-0418</b><br/><span style="color:var(--muted);font-size:12px">menunggu persetujuan · 2 jam</span></span><span class="pill pill-warn">Tinjau</span></div>
+              <div style="display:flex;justify-content:space-between;align-items:center;padding:11px 13px;border:1px solid var(--line);border-radius:10px"><span style="font-size:13px"><b style="font-family:var(--fd)">RMA-0091</b><br/><span style="color:var(--muted);font-size:12px">bukti foto · LVB Sengon</span></span><span class="pill pill-bad">Proses</span></div>
+              <div style="display:flex;justify-content:space-between;align-items:center;padding:11px 13px;border:1px solid var(--line);border-radius:10px"><span style="font-size:13px"><b style="font-family:var(--fd)">Invoice INV-1182</b><br/><span style="color:var(--muted);font-size:12px">jatuh tempo 12 hari lagi</span></span><span class="pill pill-info">Ingatkan</span></div>
+            </div>
+          </div>
+        </div>
+        <div class="panel" style="margin-top:16px">
+          <div class="ph"><h3>Surat jalan terbaru</h3><a>Semua surat jalan →</a></div>
+          <table>
+            <thead><tr><th>No. Surat Jalan</th><th>Buyer</th><th>PO</th><th>Muat</th><th>Status</th></tr></thead>
+            <tbody>
+              <tr><td><b>SJ-2026-0334</b><small>18 Des 2026</small></td><td>PT Jaya Furniture Ekspor</td><td>PO-2026-0397</td><td class="mono">320 pcs</td><td><span class="pill pill-ok pill-dot">Terkirim</span></td></tr>
+              <tr><td><b>SJ-2026-0333</b><small>17 Des 2026</small></td><td>PT Mandiri Kreasi</td><td>PO-2026-0391</td><td class="mono">350 pcs</td><td><span class="pill pill-info pill-dot">Di jalan</span></td></tr>
+              <tr><td><b>SJ-2026-0332</b><small>17 Des 2026</small></td><td>PT Jaya Furniture Ekspor</td><td>PO-2026-0408</td><td class="mono">300 pcs</td><td><span class="pill pill-warn pill-dot">Menunggu muat</span></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </main>
+    </div>
+  </div>
+  <p class="note"><b>Perubahan kunci:</b> admin sebelumnya memakai sidebar navy-slate terpisah — disamakan ke espresso dengan aksen teal untuk peran admin. KPI + grafik batang CSS + panel antrean tindakan + tabel surat jalan. Semua halaman admin lain mewarisi shell ini, jadi tidak perlu CSS sidebar baru per halaman.</p>
+</section>
+
+<div style="height:60px"></div>
+</body>
+</html>

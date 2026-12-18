@@ -7,27 +7,6 @@ const SHIPPABLE_ORDER_STATUSES = [
   "partially_shipped",
 ];
 
-// Surat jalan pengganti hanya boleh terbit bila rework RMA sudah selesai di operator.
-function rmaReplacementReadySql(orderIdExpr) {
-  return `EXISTS (
-    SELECT 1 FROM rma_requests r
-    JOIN cutting_jobs cj ON cj.order_id = r.order_id
-      AND cj.job_number LIKE CONCAT('CJ-RMA-', r.id, '-%')
-    WHERE r.order_id = ${orderIdExpr}
-      AND r.verification_status = 'verified'
-      AND r.action_type = 'replacement'
-      AND cj.status = 'completed'
-  )`;
-}
-
-async function hasVerifiedRmaReplacement(conn, orderId) {
-  const [[row]] = await conn.execute(
-    `SELECT 1 AS ok WHERE ${rmaReplacementReadySql("?")} LIMIT 1`,
-    [orderId],
-  );
-  return Boolean(row);
-}
-
 function computePaymentSummary(row) {
   const totalOrderValue = Number(row.total_order_value || 0);
   const verifiedDp = Number(row.verified_dp || 0);
@@ -86,18 +65,14 @@ async function listShippableOrders(req, res) {
                 WHERE inv.order_id = o.id AND ip.verification_status = 'verified'
               ), 0) AS verified_invoice_paid,
               (
-                SELECT inv.status
-                FROM invoices inv
-                WHERE inv.order_id = o.id
-                LIMIT 1
-              ) AS invoice_status,
-              ${rmaReplacementReadySql("o.id")} AS is_rma_replacement
+          SELECT inv.status
+          FROM invoices inv
+          WHERE inv.order_id = o.id
+          LIMIT 1
+        ) AS invoice_status
        FROM orders o
        JOIN customers c ON c.id = o.customer_id
-       WHERE (
-           o.status IN (?, ?, ?)
-           OR (o.status = 'completed' AND ${rmaReplacementReadySql("o.id")})
-         )
+       WHERE o.status IN (?, ?, ?)
          AND EXISTS (
            SELECT 1 FROM qc_inspections qi
            WHERE qi.id = (
@@ -108,17 +83,14 @@ async function listShippableOrders(req, res) {
            )
              AND qi.overall_status = 'passed'
          )
-         AND (
-           EXISTS (
-             SELECT 1 FROM order_items oi
-             WHERE oi.order_id = o.id
-               AND oi.quantity > COALESCE((
-                 SELECT SUM(di.quantity_shipped)
-                 FROM delivery_items di
-                 WHERE di.order_item_id = oi.id
-               ), 0)
-           )
-           OR ${rmaReplacementReadySql("o.id")}
+         AND EXISTS (
+           SELECT 1 FROM order_items oi
+           WHERE oi.order_id = o.id
+             AND oi.quantity > COALESCE((
+               SELECT SUM(di.quantity_shipped)
+               FROM delivery_items di
+               WHERE di.order_item_id = oi.id
+             ), 0)
          )
        ORDER BY o.order_date DESC, o.id DESC`,
       SHIPPABLE_ORDER_STATUSES,
@@ -129,7 +101,6 @@ async function listShippableOrders(req, res) {
       po_number: row.po_number,
       company_name: row.company_name,
       ...computePaymentSummary(row),
-      is_rma_replacement: Boolean(Number(row.is_rma_replacement)),
     }));
     return res.json({ success: true, data: enriched });
   } catch (error) {
@@ -183,10 +154,7 @@ async function getOrderForDelivery(req, res) {
       });
     }
 
-    if (
-      !SHIPPABLE_ORDER_STATUSES.includes(order.status) &&
-      !(order.status === "completed" && await hasVerifiedRmaReplacement(db, orderId))
-    ) {
+    if (!SHIPPABLE_ORDER_STATUSES.includes(order.status)) {
       return res.status(409).json({
         success: false,
         message: "Status PO belum mengizinkan pengiriman.",
@@ -207,7 +175,7 @@ async function getOrderForDelivery(req, res) {
       });
     }
 
-    let [items] = await db.execute(
+    const [items] = await db.execute(
       `SELECT oi.id, oi.drawer_type_code, oi.quantity,
               COALESCE(SUM(di.quantity_shipped), 0) AS shipped_quantity,
               oi.quantity - COALESCE(SUM(di.quantity_shipped), 0) AS remaining_quantity
@@ -220,23 +188,6 @@ async function getOrderForDelivery(req, res) {
       [orderId],
     );
 
-    let isRmaReplacement = false;
-    if (!items.length) {
-      if (await hasVerifiedRmaReplacement(db, orderId)) {
-        isRmaReplacement = true;
-        const [allItems] = await db.execute(
-          `SELECT oi.id, oi.drawer_type_code, oi.quantity,
-                  0 AS shipped_quantity,
-                  oi.quantity AS remaining_quantity
-           FROM order_items oi
-           WHERE oi.order_id = ?
-           ORDER BY oi.id`,
-          [orderId],
-        );
-        items = allItems;
-      }
-    }
-
     const paymentSummary = computePaymentSummary(order);
     return res.json({
       success: true,
@@ -248,7 +199,6 @@ async function getOrderForDelivery(req, res) {
         company_name: order.company_name,
         ...paymentSummary,
         qc_inspection_id: inspection.id,
-        is_rma_replacement: isRmaReplacement,
         items,
       },
     });
@@ -321,7 +271,6 @@ async function createDelivery(req, res) {
     truck_plate_number: truckPlate,
     driver_name: driverName,
     items,
-    rma_replacement: rmaReplacement = false,
   } = req.body;
   let connection;
 
@@ -340,10 +289,7 @@ async function createDelivery(req, res) {
         message: "PO tidak ditemukan.",
       });
     }
-    if (
-      !SHIPPABLE_ORDER_STATUSES.includes(order.status) &&
-      !(order.status === "completed" && await hasVerifiedRmaReplacement(connection, orderId))
-    ) {
+    if (!SHIPPABLE_ORDER_STATUSES.includes(order.status)) {
       await connection.rollback();
       return res.status(409).json({
         success: false,
@@ -443,19 +389,11 @@ async function createDelivery(req, res) {
       const remaining =
         Number(orderItem.quantity) - Number(orderItem.shipped_quantity);
       if (item.quantity > remaining) {
-        let allowedViaRma = false;
-        if (rmaReplacement) {
-          allowedViaRma =
-            (await hasVerifiedRmaReplacement(connection, orderId)) &&
-            item.quantity <= Number(orderItem.quantity);
-        }
-        if (!allowedViaRma) {
-          await connection.rollback();
-          return res.status(409).json({
-            success: false,
-            message: `Jumlah kirim melebihi sisa item ${item.orderItemId} (${remaining}).`,
-          });
-        }
+        await connection.rollback();
+        return res.status(409).json({
+          success: false,
+          message: `Jumlah kirim melebihi sisa item ${item.orderItemId} (${remaining}).`,
+        });
       }
     }
 

@@ -209,6 +209,15 @@ async function applyJobTransition(connection, jobs, status, staffId, options = {
          VALUES (?, ?, 'FINISH_CUTTING', 'cutting_jobs', ?, ?, NOW())`,
         [staffId, job.order_id, job.id, `Operator menyelesaikan pekerjaan ${job.job_number}.${durationText}${noteSuffix}`],
       );
+
+      // Reuse PO asal sebagai fallback (kompatibilitas RMA lama tanpa job).
+      const [[orderRow]] = await connection.execute(
+        'SELECT status FROM orders WHERE id = ? FOR UPDATE',
+        [job.order_id],
+      );
+      if (orderRow && orderRow.status === 'ready_for_production') {
+        await connection.execute("UPDATE orders SET status = 'in_production', updated_at = NOW() WHERE id = ?", [job.order_id]);
+      }
     }
 
     if (!checkedOrders.has(job.order_id)) {
@@ -732,12 +741,6 @@ async function listOrders(req, res) {
        FROM orders o
        JOIN customers c ON c.id = o.customer_id
        WHERE o.status IN ('ready_for_production', 'in_production', 'partially_shipped')
-          OR EXISTS (
-            SELECT 1 FROM rma_requests r
-            WHERE r.order_id = o.id
-              AND r.verification_status = 'verified'
-              AND r.action_type = 'replacement'
-          )
        ORDER BY o.order_date DESC, o.id DESC`,
     );
     return res.json({ success: true, data: rows });

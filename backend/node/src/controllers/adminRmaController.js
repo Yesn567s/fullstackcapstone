@@ -14,16 +14,14 @@ async function listRmaRequests(req, res) {
               (
                 SELECT cj.job_number
                 FROM cutting_jobs cj
-                WHERE cj.order_id = r.order_id
-                  AND cj.job_number LIKE CONCAT('CJ-RMA-', r.id, '-%')
+                WHERE cj.job_number LIKE CONCAT('CJ-RMA-', r.id, '-%')
                 ORDER BY cj.id DESC
                 LIMIT 1
               ) AS rework_job_number,
               (
                 SELECT cj.status
                 FROM cutting_jobs cj
-                WHERE cj.order_id = r.order_id
-                  AND cj.job_number LIKE CONCAT('CJ-RMA-', r.id, '-%')
+                WHERE cj.job_number LIKE CONCAT('CJ-RMA-', r.id, '-%')
                 ORDER BY cj.id DESC
                 LIMIT 1
               ) AS rework_job_status
@@ -207,9 +205,9 @@ async function sendRmaToOperator(req, res) {
 
     const [[existingRework]] = await connection.execute(
       `SELECT id, job_number FROM cutting_jobs
-       WHERE order_id = ? AND job_number LIKE ?
+       WHERE job_number LIKE ?
        LIMIT 1`,
-      [rma.order_id, `CJ-RMA-${rma.id}-%`],
+      [`CJ-RMA-${rma.id}-%`],
     );
     if (existingRework) {
       await connection.rollback();
@@ -249,6 +247,14 @@ async function sendRmaToOperator(req, res) {
       sheetWid = fallbackMat.default_width_mm || 1220;
     }
 
+    const [[replacementOrder]] = await connection.execute(
+      `SELECT id FROM orders
+       WHERE parent_order_id = ? AND po_category = 'rma_replacement' AND po_number = ?
+       LIMIT 1`,
+      [rma.order_id, rma.rma_number],
+    );
+    const jobOrderId = replacementOrder?.id || rma.order_id;
+
     const jobNumber = `CJ-RMA-${rma.id}-${String(Date.now()).slice(-4)}`;
     const [jobRes] = await connection.execute(
       `INSERT INTO cutting_jobs (
@@ -258,12 +264,13 @@ async function sendRmaToOperator(req, res) {
          yield_rate_percent, waste_rate_percent,
          operator_id, status
        ) VALUES (?, ?, ?, 'full_sheet', ?, ?, 3.00, 4.00, 0.00, 0.00, NULL, 'pending')`,
-      [rma.order_id, materialId, jobNumber, sheetLen, sheetWid],
+      [jobOrderId, materialId, jobNumber, sheetLen, sheetWid],
     );
 
     await connection.execute(
-      "UPDATE orders SET status = 'in_production' WHERE id = ?",
-      [rma.order_id],
+      `UPDATE orders SET status = 'in_production'
+       WHERE id = ? AND status IN ('ready_for_production', 'in_production')`,
+      [jobOrderId],
     );
 
     const updatedBy = req.admin?.id || null;
@@ -298,7 +305,7 @@ async function sendRmaToOperator(req, res) {
         rma_id: rma.id,
         job_id: jobRes.insertId,
         job_number: jobNumber,
-        order_id: rma.order_id,
+        order_id: jobOrderId,
       },
     });
   } catch (error) {

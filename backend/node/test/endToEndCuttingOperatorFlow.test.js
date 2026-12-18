@@ -396,6 +396,9 @@ describe('Upload static serving & End-to-End Admin Optimize -> Operator -> QC ->
           [],
         ]);
       }
+      if (query.includes("WHERE parent_order_id = ? AND po_category = 'rma_replacement'")) {
+        return Promise.resolve([[], []]);
+      }
       if (query.includes('FROM cutting_jobs') && query.includes('job_number LIKE ?')) {
         return Promise.resolve([[], []]);
       }

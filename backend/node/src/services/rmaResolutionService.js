@@ -70,6 +70,12 @@ async function resolveRma(rmaId, { resolution_type: resolutionType, material_sou
         { statusCode: 409 },
       );
     }
+    if (rma.resolution_type) {
+      throw Object.assign(
+        new Error('RMA ini sudah memiliki penanganan retur.'),
+        { statusCode: 409 },
+      );
+    }
 
     // Nilai barang cacat: defect_quantity dari claim_reason (ditulis customerController)
     // dikali unit_price item pertama PO.
@@ -109,13 +115,18 @@ async function resolveRma(rmaId, { resolution_type: resolutionType, material_sou
         [creditNoteAmount, rmaId],
       );
     } else {
-      // Opsi Replacement: buat cutting job pengganti + catat sumber bahan.
+      // Opsi Replacement: buat cutting job pengganti + PO pengganti terpisah (nomor RMA, qty cacat).
       const [[orderItem]] = await connection.execute(
-        `SELECT oi.material_id, m.default_length_mm, m.default_width_mm
+        `SELECT oi.material_id, oi.drawer_type_code,
+                oi.finished_length_mm, oi.finished_width_mm, oi.finished_height_mm,
+                m.default_length_mm, m.default_width_mm
          FROM order_items oi LEFT JOIN materials m ON m.id = oi.material_id
          WHERE oi.order_id = ? ORDER BY oi.id ASC LIMIT 1`,
         [rma.order_id],
       );
+      if (!orderItem) {
+        throw Object.assign(new Error('PO asli belum memiliki item untuk produksi ulang.'), { statusCode: 409 });
+      }
       let materialId = orderItem?.material_id;
       let sheetLen = Number(orderItem?.default_length_mm) || 2440;
       let sheetWid = Number(orderItem?.default_width_mm) || 1220;
@@ -131,15 +142,48 @@ async function resolveRma(rmaId, { resolution_type: resolutionType, material_sou
         throw Object.assign(new Error('Material tersedia tidak ditemukan.'), { statusCode: 409 });
       }
 
+      // PO pengganti sendiri agar surat jalan pengganti memakai nomor RMA & qty klaim customer.
+      const replacementOrderNumber = `ORD-${rma.rma_number}`.slice(0, 50);
+      const [replacementOrderRes] = await connection.execute(
+        `INSERT INTO orders (
+           order_number, customer_id, po_number, order_date, top_days,
+           total_order_value, required_dp_percent, negotiation_round, notes, status,
+           po_category, parent_order_id
+         ) VALUES (?, ?, ?, CURDATE(), 0, 0.00, 0.00, 1, ?, 'in_production', 'rma_replacement', ?)`,
+        [
+          replacementOrderNumber,
+          rma.customer_id,
+          rma.rma_number,
+          `Surat jalan pengganti untuk ${rma.rma_number} (PO asli ${rma.order_number}).`,
+          rma.order_id,
+        ],
+      );
+      const replacementOrderId = replacementOrderRes.insertId;
+      await connection.execute(
+        `INSERT INTO order_items (
+           order_id, material_id, drawer_type_code,
+           finished_length_mm, finished_width_mm, finished_height_mm, quantity, unit_price
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, 0.00)`,
+        [
+          replacementOrderId,
+          materialId,
+          orderItem.drawer_type_code,
+          orderItem.finished_length_mm,
+          orderItem.finished_width_mm,
+          orderItem.finished_height_mm,
+          qtyDefect,
+        ],
+      );
+
       const jobNumber = `CJ-RMA-${rmaId}-${String(Date.now()).slice(-4)}`;
-      const [jobRes] = await connection.execute(
+      await connection.execute(
         `INSERT INTO cutting_jobs (
            order_id, material_id, job_number, source_type,
            source_sheet_length, source_sheet_width,
            kerf_thickness_mm, dovetail_allowance_mm,
            yield_rate_percent, waste_rate_percent, operator_id, status
          ) VALUES (?, ?, ?, 'full_sheet', ?, ?, 3.00, 4.00, 0.00, 0.00, NULL, 'pending')`,
-        [rma.order_id, materialId, jobNumber, sheetLen, sheetWid],
+        [replacementOrderId, materialId, jobNumber, sheetLen, sheetWid],
       );
 
       let source = 'company_expense';
@@ -185,7 +229,7 @@ async function resolveRma(rmaId, { resolution_type: resolutionType, material_sou
           `INSERT INTO consignment_usage
              (consignment_receipt_id, order_id, used_quantity, usage_type, rma_request_id)
            VALUES (?, ?, ?, 'rma_replacement', ?)`,
-          [receipt.id, rma.order_id, qtyDefect, rmaId],
+          [receipt.id, replacementOrderId, qtyDefect, rmaId],
         );
         source = 'customer_consignment';
       }

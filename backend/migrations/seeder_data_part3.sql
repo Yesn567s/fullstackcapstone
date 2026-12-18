@@ -19,6 +19,9 @@ USE db_sumber_artha_v3;
 
 -- Bersihkan data seeder ini bila dijalankan ulang
 DELETE FROM activity_logs WHERE module_name = 'rma_requests' AND reference_id = 7;
+DELETE FROM qc_inspections WHERE order_id IN (SELECT id FROM orders WHERE po_number = 'RMA-2026-006' AND po_category = 'rma_replacement');
+DELETE FROM order_items WHERE order_id IN (SELECT id FROM orders WHERE po_number = 'RMA-2026-006' AND po_category = 'rma_replacement');
+DELETE FROM orders WHERE po_number = 'RMA-2026-006' AND po_category = 'rma_replacement';
 DELETE FROM po_tracking_logs WHERE order_id = 15;
 DELETE FROM consignment_usage WHERE order_id = 15 OR rma_request_id = 7 OR consignment_receipt_id = 7;
 UPDATE offcuts SET allocated_to_rma_id = NULL WHERE allocated_to_rma_id = 7;
