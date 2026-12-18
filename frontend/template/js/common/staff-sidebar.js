@@ -137,4 +137,17 @@ document.addEventListener("DOMContentLoaded", () => {
   if (toggle) {
     toggle.addEventListener("click", () => placeholder.classList.toggle("mobile-open"));
   }
+
+  const poNavCount = document.getElementById("poNavCount");
+  if (poNavCount && isAdmin) {
+    fetch(`${window.location.protocol}//${window.location.hostname}:4000/api/admin/orders`, {
+      credentials: "include",
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json) => {
+        if (!json?.success) return;
+        poNavCount.textContent = Number(json.summary?.active_orders || 0).toLocaleString("id-ID");
+      })
+      .catch(() => {});
+  }
 });

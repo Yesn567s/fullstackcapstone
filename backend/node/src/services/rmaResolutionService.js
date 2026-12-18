@@ -52,7 +52,7 @@ async function getRmaStockContext(rmaId) {
  * - material_source = 'company_expense'  -> cutting job pengganti, bahan tanggungan pabrik
  * - resolution_type = 'credit_note'      -> nilai cacat -> invoices.credit_note_deduction
  */
-async function resolveRma(rmaId, { resolutionType, materialSource, adminNotes }) {
+async function resolveRma(rmaId, { resolution_type: resolutionType, material_source: materialSource, admin_notes: adminNotes }) {
   const connection = await db.getConnection();
   try {
     await connection.beginTransaction();
@@ -71,7 +71,6 @@ async function resolveRma(rmaId, { resolutionType, materialSource, adminNotes })
       );
     }
 
-    const adminId = null; // ponytail: admin id diambil dari req di controller layer
     // Nilai barang cacat: defect_quantity dari claim_reason (ditulis customerController)
     // dikali unit_price item pertama PO.
     const qtyMatch = /\[defect_quantity:\s*(\d+)\]/.exec(rma.claim_reason || '');
@@ -208,7 +207,6 @@ async function resolveRma(rmaId, { resolutionType, materialSource, adminNotes })
         resolutionType === 'credit_note'
           ? `Klaim ${rma.rma_number} diselesaikan dengan Credit Note sebesar Rp ${creditNoteAmount.toLocaleString('id-ID')} (potongan tagihan).`
           : `Klaim ${rma.rma_number} diselesaikan dengan Replacement (sumber bahan: ${materialSource}).`,
-        adminId,
       ],
     );
 
