@@ -7,6 +7,16 @@ const SHIPPABLE_ORDER_STATUSES = [
   "partially_shipped",
 ];
 
+async function hasVerifiedRmaReplacement(conn, orderId) {
+  const [[row]] = await conn.execute(
+    `SELECT id FROM rma_requests
+     WHERE order_id = ? AND verification_status = 'verified' AND action_type = 'replacement'
+     LIMIT 1`,
+    [orderId],
+  );
+  return Boolean(row);
+}
+
 function computePaymentSummary(row) {
   const totalOrderValue = Number(row.total_order_value || 0);
   const verifiedDp = Number(row.verified_dp || 0);
@@ -72,7 +82,15 @@ async function listShippableOrders(req, res) {
               ) AS invoice_status
        FROM orders o
        JOIN customers c ON c.id = o.customer_id
-       WHERE o.status IN (?, ?, ?)
+       WHERE (
+           o.status IN (?, ?, ?)
+           OR (o.status = 'completed' AND EXISTS (
+             SELECT 1 FROM rma_requests r
+             WHERE r.order_id = o.id
+               AND r.verification_status = 'verified'
+               AND r.action_type = 'replacement'
+           ))
+         )
          AND EXISTS (
            SELECT 1 FROM qc_inspections qi
            WHERE qi.id = (
@@ -162,7 +180,10 @@ async function getOrderForDelivery(req, res) {
       });
     }
 
-    if (!SHIPPABLE_ORDER_STATUSES.includes(order.status)) {
+    if (
+      !SHIPPABLE_ORDER_STATUSES.includes(order.status) &&
+      !(order.status === "completed" && await hasVerifiedRmaReplacement(db, orderId))
+    ) {
       return res.status(409).json({
         success: false,
         message: "Status PO belum mengizinkan pengiriman.",
@@ -322,7 +343,10 @@ async function createDelivery(req, res) {
         message: "PO tidak ditemukan.",
       });
     }
-    if (!SHIPPABLE_ORDER_STATUSES.includes(order.status)) {
+    if (
+      !SHIPPABLE_ORDER_STATUSES.includes(order.status) &&
+      !(order.status === "completed" && await hasVerifiedRmaReplacement(connection, orderId))
+    ) {
       await connection.rollback();
       return res.status(409).json({
         success: false,

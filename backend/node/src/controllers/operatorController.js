@@ -732,6 +732,12 @@ async function listOrders(req, res) {
        FROM orders o
        JOIN customers c ON c.id = o.customer_id
        WHERE o.status IN ('ready_for_production', 'in_production', 'partially_shipped')
+          OR EXISTS (
+            SELECT 1 FROM rma_requests r
+            WHERE r.order_id = o.id
+              AND r.verification_status = 'verified'
+              AND r.action_type = 'replacement'
+          )
        ORDER BY o.order_date DESC, o.id DESC`,
     );
     return res.json({ success: true, data: rows });
